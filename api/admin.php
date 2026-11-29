@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php foreach ($rows as $i => $r): ?>
         <tr>
           <td class="num"><?= $i + 1 ?></td>
-          <td><?= $h($r['name']) ?></td>
+          <td><?= $h($r['name']) ?><?= $r['touch'] ? ' <small title="driven on a touch screen">touch</small>' : '' ?></td>
           <td><?= $h($r['car']) ?></td>
           <td class="num"><?= $h($kind === 'champ' ? (int)$r['value'] : number_format((float)$r['value'], 2)) ?></td>
           <td><?= $h($r['date']) ?></td>

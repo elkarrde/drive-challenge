@@ -2,8 +2,9 @@
 // ---------------------------------------------------------------------------
 // Public records endpoint.
 //   GET   → every table: {version, laps: {season: [...]}, races: {...}, champs: [...]}
-//   POST  → {version, uuid, name, entries: [{kind, season, car, value}]}
-//           records each entry that beats the player's own best and answers
+//   POST  → {version, uuid, name, entries: [{kind, season, car, value, touch?}]}
+//           records each entry that beats the player's own best (touch: driven
+//           on a touch screen, marked in the tables) and answers
 //           {results: [{kind, season, rank, improved}]}; rank is the place in
 //           the top 10, or null.
 // ---------------------------------------------------------------------------
@@ -17,7 +18,7 @@ try {
         foreach (tables() as [$kind, $season]) {
             $rows = array_map(fn($r) => [
                 'uuid' => $r['uuid'], 'name' => $r['name'], 'car' => $r['car'],
-                'value' => (float)$r['value'], 'date' => $r['date'],
+                'value' => (float)$r['value'], 'date' => $r['date'], 'touch' => (bool)$r['touch'],
             ], top($db, $kind, $season));
             if ($kind === 'champ') $out['champs'] = $rows;
             else $out[$kind . 's'][$season] = $rows;
@@ -79,9 +80,10 @@ try {
         $prev = $old->fetchColumn();
         $improved = $prev === false || ($cmp === '<' ? $e['value'] < $prev : $e['value'] > $prev);
         if ($improved) {
-            $db->prepare('INSERT INTO records (version, kind, season, uuid, car, value, created) VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (version, kind, season, uuid) DO UPDATE SET car = excluded.car, value = excluded.value, created = excluded.created')
-                ->execute([RECORDS_VERSION, $kind, $season, $uuid, $e['car'], $e['value'], $stamp]);
+            $db->prepare('INSERT INTO records (version, kind, season, uuid, car, value, created, touch) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (version, kind, season, uuid) DO UPDATE SET car = excluded.car, value = excluded.value,
+                    created = excluded.created, touch = excluded.touch')
+                ->execute([RECORDS_VERSION, $kind, $season, $uuid, $e['car'], $e['value'], $stamp, ($e['touch'] ?? false) === true ? 1 : 0]);
         }
         $rank = null;
         foreach (top($db, $kind, $season) as $i => $row) {

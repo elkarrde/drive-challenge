@@ -39,12 +39,15 @@
     Music.update();
     Game.draw(ctx);
     if (toast && (toast.t -= dt) > 0) Render.text(ctx, toast.text, SCREEN_W / 2, SCREEN_H - 24, 8, '#ffe040');
-    if (Sfx.muted) Render.text(ctx, 'SOUND OFF', SCREEN_W - 4, SCREEN_H - 10, 8, '#ff8060', 'right');
+    if (Sfx.muted && !Input.phone) Render.text(ctx, 'SOUND OFF', SCREEN_W - 4, SCREEN_H - 10, 8, '#ff8060', 'right');
     requestAnimationFrame(frame);
   }
 
   function boot() {
     Input.init();
+    Input.initTouch(canvas);
+    Input.forcePhone = new URLSearchParams(location.search).has('phone');
+    Input.touchDrive = Input.phone;
     Input.onFirstInput = () => Sfx.init();
     Sfx.load();
     Sprites.init();

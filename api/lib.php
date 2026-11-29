@@ -58,7 +58,11 @@ function db(): PDO
         car TEXT NOT NULL,
         value REAL NOT NULL,           -- seconds, or points for champ
         created TEXT NOT NULL,
+        touch INTEGER NOT NULL DEFAULT 0, -- driven on a touch screen
         UNIQUE (version, kind, season, uuid))');
+    // Tables from before 2.2.0 get the touch column.
+    $cols = array_column($db->query('PRAGMA table_info(records)')->fetchAll(), 'name');
+    if (!in_array('touch', $cols, true)) $db->exec('ALTER TABLE records ADD COLUMN touch INTEGER NOT NULL DEFAULT 0');
     $db->exec('CREATE TABLE IF NOT EXISTS hits (ip TEXT NOT NULL, t INTEGER NOT NULL)');
     return $db;
 }
@@ -83,7 +87,7 @@ function tables(): array
 
 function top(PDO $db, string $kind, string $season, int $limit = TOP): array
 {
-    $q = $db->prepare('SELECT r.id, r.uuid, p.name, r.car, r.value, substr(r.created, 1, 10) AS date
+    $q = $db->prepare('SELECT r.id, r.uuid, p.name, r.car, r.value, r.touch, substr(r.created, 1, 10) AS date
         FROM records r JOIN players p ON p.uuid = r.uuid
         WHERE r.version = ? AND r.kind = ? AND r.season = ?
         ORDER BY r.value ' . better($kind) . ', r.created ASC LIMIT ' . $limit);

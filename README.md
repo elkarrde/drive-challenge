@@ -106,6 +106,12 @@ N the sound effects through high, off, low and mid; the game remembers both.
 Gamepads work too: stick or D-pad steers, A / RT accelerates, X / LT brakes, RB / LB
 change gear, Start pauses.
 
+On a phone (a touch screen without a gamepad) the car is always flat out on automatic
+gears: hold the left or right half of the screen to steer, tap the top to pause. The menus
+work with taps and swipes; tap the name on the car-select screen to rename, and SOUND and
+MUSIC on the title step the levels. Phones play one player, and records driven by touch
+get a little phone after the name. Add `?phone` to the address to try it on a desktop, with the mouse as a thumb.
+
 To rename a player, move up to the name at the top of the car-select panel and press fire.
 Type the new name, or pick it a letter at a time: up/down changes a letter, right adds one, left
 deletes one. Enter / A saves, Esc / B cancels. A name can be up to 12 characters, and it can't

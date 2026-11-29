@@ -108,6 +108,30 @@ const UI = {
     ctx.drawImage(img, Math.round(cx - w / 2), Math.round(bottom - h), Math.round(w), Math.round(h));
   },
 
+  // A big framed button for the phone menus; `value` is a line under the label.
+  button(ctx, x, y, w, h, label, value, on) {
+    ctx.fillStyle = on ? 'rgba(60,52,8,0.85)' : 'rgba(8,10,24,0.82)';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = on ? COL.title : 'rgba(255,255,255,0.35)';
+    ctx.fillRect(x, y, w, 1);
+    ctx.fillRect(x, y + h - 1, w, 1);
+    ctx.fillRect(x, y, 1, h);
+    ctx.fillRect(x + w - 1, y, 1, h);
+    const ly = value ? y + 6 : y + Math.floor((h - 16) / 2);
+    UI.text(ctx, label, x + w / 2, ly, 16, on ? COL.title : COL.text);
+    if (value) UI.text(ctx, value, x + w / 2, y + h - 13, 8, COL.good);
+  },
+
+  // On a phone, the top-left corner that a tap goes back from (Input.tapBack).
+  back(ctx) {
+    if (Input.phone) UI.text(ctx, '◄ BACK', 6, 8, 8, COL.dim, 'left');
+  },
+
+  // "PRESS FIRE", or what to tap on a phone.
+  fire(what) {
+    return Input.phone ? 'TAP ' + (what || 'TO GO ON') : 'PRESS FIRE' + (what ? ' ' + what : '');
+  },
+
   // Vertical list menu; returns nothing, draws a cursor on `sel`.
   menu(ctx, items, sel, x, y, gap) {
     items.forEach((label, i) => {
@@ -120,10 +144,33 @@ const UI = {
 // A full-screen view shared by every screen that shows a race in the back.
 const FULL_VIEW = () => Render.makeView(0, 0, SCREEN_W, SCREEN_H, false);
 
+// The hidden text field a phone types its name into.
+function nameField() {
+  let f = document.getElementById('name');
+  if (f) return f;
+  f = document.createElement('input');
+  Object.assign(f, { id: 'name', type: 'text', maxLength: NAME_MAX, autocomplete: 'off', spellcheck: false });
+  f.setAttribute('autocapitalize', 'characters');
+  f.setAttribute('enterkeyhint', 'done');
+  document.body.appendChild(f);
+  return f;
+}
+
+// Full screen and landscape where the browser allows it (Android); iPhones
+// keep the address bar.
+function goFullscreen() {
+  try {
+    const el = document.documentElement;
+    if (!el.requestFullscreen || document.fullscreenElement) return;
+    el.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .catch(() => {});
+  } catch (e) { /* not allowed */ }
+}
+
 // ---- title -----------------------------------------------------------------
 class TitleScreen {
   constructor() {
-    this.items = ['1 PLAYER', '2 PLAYERS', 'RECORDS', 'CONTROLS'];
     this.sel = 0;
     this.showControls = false;
     this.view = FULL_VIEW();
@@ -155,17 +202,46 @@ class TitleScreen {
 
     const m = Input.menu(0, true);
     if (this.showControls) {
-      if (m.fire || m.back) { this.showControls = false; Sfx.blip(); }
+      if (m.fire || m.back || Input.tapped()) { this.showControls = false; Sfx.blip(); }
       return;
     }
-    if (m.up) { this.sel = U.mod(this.sel - 1, this.items.length); Sfx.blip(); }
-    if (m.down) { this.sel = U.mod(this.sel + 1, this.items.length); Sfx.blip(); }
+    const items = this.items;
+    this.sel = Math.min(this.sel, items.length - 1);
+    items.forEach((s, i) => {
+      const [x0, y0, x1, y1] = this.box(i);
+      if (Input.tapIn(x0, y0, x1, y1)) { this.sel = i; m.fire = true; }
+    });
+    if (m.up) { this.sel = U.mod(this.sel - 1, items.length); Sfx.blip(); }
+    if (m.down) { this.sel = U.mod(this.sel + 1, items.length); Sfx.blip(); }
     if (m.fire) {
       Sfx.select();
-      if (this.sel === 3) this.showControls = true;
-      else if (this.sel === 2) Game.go(new RecordsScreen());
-      else Game.go(new SetupScreen(this.sel + 1));
+      const item = items[this.sel];
+      if (item === 'CONTROLS') this.showControls = true;
+      else if (item === 'SOUND') Sfx.cycle();
+      else if (item === 'MUSIC') Music.cycle();
+      else if (item === 'RECORDS') Game.go(new RecordsScreen());
+      else {
+        if (Input.phone) goFullscreen();
+        Game.go(new SetupScreen(item === '2 PLAYERS' ? 2 : 1));
+      }
     }
+  }
+
+  // A phone has one player, big buttons, and buttons for the sound and music
+  // levels (M and N on a keyboard).
+  get items() {
+    return Input.phone ? ['RACE', 'RECORDS', 'CONTROLS', 'SOUND', 'MUSIC'] : ['1 PLAYER', '2 PLAYERS', 'RECORDS', 'CONTROLS'];
+  }
+
+  // The tap target of a menu item, in canvas pixels. On a phone RACE is a
+  // wide button and the rest go in pairs below it.
+  box(i) {
+    if (Input.phone) {
+      if (i === 0) return [80, 110, 400, 146];
+      const x = (i % 2) ? 80 : 244, y = 152 + ((i - 1) >> 1) * 42;
+      return [x, y, x + 156, y + 36];
+    }
+    return [SCREEN_W / 2 - 90, 130 + i * 17, SCREEN_W / 2 + 90, 147 + i * 17];
   }
 
   draw(ctx) {
@@ -177,17 +253,28 @@ class TitleScreen {
     if (this.showControls) return this.drawControls(ctx);
 
     UI.logo(ctx, SCREEN_W / 2, 26);
-    UI.panel(ctx, SCREEN_W / 2 - 90, 126, 180, 80);
-    UI.menu(ctx, this.items, this.sel, SCREEN_W / 2, 134, 17);
-
-    UI.text(ctx, this.demo.season.name + ' · ' + this.follow.name + ' · ' + this.follow.def.short, SCREEN_W / 2, 214, 8, COL.dim);
-    UI.text(ctx, '3 CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
-    UI.text(ctx, 'M: MUSIC   N: SOUND   ESC: BACK / PAUSE', SCREEN_W / 2, 278, 8, COL.dim);
+    const demoLine = this.demo.season.name + ' · ' + this.follow.name + ' · ' + this.follow.def.short;
+    if (Input.phone) {
+      const values = { SOUND: VOLUME_STEPS[Sfx.vol][0], MUSIC: VOLUME_STEPS[Music.vol][0] };
+      this.items.forEach((s, i) => {
+        const [x0, y0, x1, y1] = this.box(i);
+        UI.button(ctx, x0, y0, x1 - x0, y1 - y0, s, values[s], i === this.sel);
+      });
+      UI.text(ctx, demoLine, SCREEN_W / 2, 248, 8, COL.dim);
+      UI.text(ctx, '3 CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
+    } else {
+      UI.panel(ctx, SCREEN_W / 2 - 90, 126, 180, 80);
+      UI.menu(ctx, this.items, this.sel, SCREEN_W / 2, 134, 17);
+      UI.text(ctx, demoLine, SCREEN_W / 2, 214, 8, COL.dim);
+      UI.text(ctx, '3 CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
+      UI.text(ctx, 'M: MUSIC   N: SOUND   ESC: BACK / PAUSE', SCREEN_W / 2, 278, 8, COL.dim);
+    }
     UI.text(ctx, 'V' + VERSION, 4, SCREEN_H - 10, 8, COL.dim, 'left');
   }
 
   drawControls(ctx) {
     UI.panel(ctx, 16, 14, SCREEN_W - 32, SCREEN_H - 28);
+    if (Input.phone) return this.drawPhoneControls(ctx);
     UI.text(ctx, 'CONTROLS', SCREEN_W / 2, 24, 16, COL.title);
     const rows = [
       ['', 'PLAYER 1', 'PLAYER 2'],
@@ -217,6 +304,26 @@ class TitleScreen {
     notes.forEach((n, i) => UI.text(ctx, n, SCREEN_W / 2, 188 + i * 12, 8, i < 3 ? COL.dim : COL.text));
     if (UI.blink(true)) UI.text(ctx, 'PRESS FIRE', SCREEN_W / 2, 266, 8, COL.title);
   }
+
+  drawPhoneControls(ctx) {
+    UI.text(ctx, 'CONTROLS', SCREEN_W / 2, 24, 16, COL.title);
+    const lines = [
+      ['THE CAR IS ALWAYS FLAT OUT,', COL.text],
+      ['ON AUTOMATIC GEARS.', COL.text],
+      ['', null],
+      ['HOLD THE LEFT OR RIGHT HALF', COL.text],
+      ['OF THE SCREEN TO STEER.', COL.text],
+      ['', null],
+      ['TAP THE TOP TO PAUSE.', COL.text],
+      ['TAP ◄ BACK, TOP LEFT, TO GO BACK.', COL.text],
+      ['', null],
+      ['REACH EACH CHECKPOINT BEFORE TIME RUNS OUT.', COL.dim],
+      ['FINISH IN THE TOP 10 TO REACH THE NEXT STAGE.', COL.dim],
+      ['A GAMEPAD WORKS TOO.', COL.dim],
+    ];
+    lines.forEach(([t, c], i) => t && UI.text(ctx, t, SCREEN_W / 2, 56 + i * 14, 8, c));
+    if (UI.blink(true)) UI.text(ctx, 'TAP TO GO BACK', SCREEN_W / 2, 266, 8, COL.title);
+  }
 }
 
 // ---- car setup ---------------------------------------------------------------
@@ -228,6 +335,61 @@ class SetupScreen {
     // Rows: 0 name, 1 car, 2 gears, 3 start. `edit` is set while renaming.
     for (let i = 0; i < players; i++) this.slots.push({ car: i === 1 ? 2 : 0, manual: false, row: 1, ready: false, edit: null });
     this.bg = Backgrounds.get(SEASONS[3]);
+  }
+
+  // Phone tap targets (one player): the name plate, either side of the car, START.
+  get boxes() {
+    const cx = SCREEN_W / 2;
+    return { name: [40, 28, SCREEN_W - 40, 50], prev: [6, 50, cx - 70, 196], next: [cx + 70, 50, SCREEN_W - 6, 196],
+      start: [cx - 80, 254, cx + 80, 280] };
+  }
+
+  enter() {
+    // The soft keyboard only opens from inside the tap itself: a tap on the
+    // name opens it; a tap anywhere else closes it.
+    Input.onTap = p => {
+      if (!Input.phone) return;
+      const s = this.slots[0], [x0, y0, x1, y1] = this.boxes.name;
+      const onName = p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1;
+      if (s.edit && s.edit.field) { if (!onName) s.edit.field.blur(); }
+      else if (onName && !s.edit && !s.ready) this.startField(s);
+    };
+  }
+
+  leave() {
+    Input.onTap = null;
+    const s = this.slots[0];
+    if (s.edit && s.edit.field) { const f = s.edit.field; s.edit = null; f.blur(); }
+    Input.typing = false;
+  }
+
+  // Rename on a phone: the name goes into the hidden text field (the soft
+  // keyboard types there); leaving the field keeps the name if it's good.
+  startField(s) {
+    const f = nameField(), e = s.edit = { text: Profiles.get(0).name, error: null, field: f };
+    Input.typing = true;
+    f.value = e.text;
+    f.onblur = () => {
+      if (s.edit !== e) return;
+      if (!Profiles.problem(e.text, 0)) { Profiles.rename(0, e.text); Sfx.select(); }
+      s.edit = null;
+      Input.typing = false;
+    };
+    f.focus();
+    f.setSelectionRange(f.value.length, f.value.length);
+    Sfx.select();
+  }
+
+  // The phone's taps and swipes for the one player: they change the car,
+  // and START gets going.
+  phoneTaps(s, m) {
+    const b = this.boxes, hit = k => Input.tapIn(...b[k]);
+    if (s.ready) return;
+    s.row = 1;
+    if (hit('prev')) m.left = true;
+    if (hit('next')) m.right = true;
+    if (hit('start')) { s.row = 3; m.fire = true; }
+    m.up = m.down = false;
   }
 
   paintFor(i) {
@@ -244,6 +406,10 @@ class SetupScreen {
     let back = false;
     this.slots.forEach((s, i) => {
       const m = Input.menu(i, this.solo);
+      if (Input.phone && this.solo) {
+        this.phoneTaps(s, m);
+        m.back = m.back || Input.tapBack();
+      }
       back = back || m.back;
       if (s.ready) {
         if (m.fire || m.left || m.right || m.up) { s.ready = false; Sfx.blip(); }
@@ -265,7 +431,7 @@ class SetupScreen {
       const humans = this.slots.map((s, i) => ({
         slot: i,
         def: CARS[s.car],
-        manual: s.manual,
+        manual: s.manual && !Input.phone,   // a phone has no gear buttons
         paint: this.paintFor(i),
         id: Profiles.get(i).id,
         name: Profiles.get(i).name,
@@ -279,6 +445,7 @@ class SetupScreen {
   // left deletes one.
   updateEdit(s, i) {
     const e = s.edit, pad = Input.padMenu(i, this.solo);
+    if (e.field) return this.updateField(s);
     let text = e.text;
     for (const c of Input.typed) {
       const ch = c.toUpperCase();
@@ -305,6 +472,25 @@ class SetupScreen {
     Input.typing = !!s.edit;
   }
 
+  // The phone's name field: the text is whatever the field holds, in the
+  // characters a name may have. Done (Enter) checks it; leaving the field
+  // (a tap anywhere) keeps it if it's good.
+  updateField(s) {
+    const e = s.edit, f = e.field;
+    const text = f.value.toUpperCase().split('').filter(c => NAME_CHARS.includes(c)).join('').slice(0, NAME_MAX);
+    if (f.value !== text) f.value = text;
+    if (text !== e.text) { e.text = text; e.error = null; Sfx.blip(); }
+    if (Input.key('Escape')) {
+      s.edit = null;
+      f.blur();
+    } else if (Input.key('Enter') || Input.key('NumpadEnter')) {
+      e.error = Profiles.problem(text, 0);
+      if (e.error) Sfx.beep(150, 0.25);
+      else f.blur();
+    }
+    Input.typing = !!s.edit;
+  }
+
   draw(ctx) {
     // Summer sky and hills as a backdrop.
     const C = SEASONS[3].colors, g = ctx.createLinearGradient(0, 0, 0, SCREEN_H);
@@ -321,14 +507,17 @@ class SetupScreen {
     UI.text(ctx, 'CHOOSE YOUR CAR', SCREEN_W / 2, 6, 16, COL.title);
     const pw = SCREEN_W / this.players;
     this.slots.forEach((s, i) => this.drawSlot(ctx, s, i, i * pw, pw));
-    const help = this.slots.some(s => s.edit) ? 'TYPE A NAME, OR UP/DOWN · RIGHT ADD · LEFT DEL'
+    UI.back(ctx);
+    const phone = Input.phone && this.solo;
+    const help = phone ? (this.slots[0].edit ? 'TYPE YOUR NAME, THEN DONE' : 'TAP THE NAME TO RENAME · ◄ ► ANOTHER CAR')
+      : this.slots.some(s => s.edit) ? 'TYPE A NAME, OR UP/DOWN · RIGHT ADD · LEFT DEL'
       : this.slots.some(s => s.row === 0 && !s.ready) ? 'FIRE RENAME · UP/DOWN SELECT · ESC BACK'
       : 'UP/DOWN SELECT · LEFT/RIGHT CHANGE · ESC BACK';
     UI.text(ctx, help, SCREEN_W / 2, SCREEN_H - 11, 8, COL.text);
   }
 
   drawSlot(ctx, s, i, x0, pw) {
-    const def = CARS[s.car], cx = x0 + pw / 2, wide = this.players === 1;
+    const def = CARS[s.car], cx = x0 + pw / 2, wide = this.players === 1, phone = Input.phone && wide;
     UI.panel(ctx, x0 + 6, 28, pw - 12, SCREEN_H - 44);
     UI.carImage(ctx, def, this.paintFor(i), cx, wide ? 150 : 140, 2, Math.sin(Game.time * 1.5) > 0.85 ? 1 : 0);
     const live = !s.ready && !s.edit;
@@ -338,7 +527,10 @@ class SetupScreen {
     ctx.fillRect(Math.round(cx - name.length * 4 - 6), 31, name.length * 8 + 12, 14);
     UI.text(ctx, name, cx, 34, 8, COL.p[i]);
     const arrows = s.row === 1 && live;
-    if (arrows) {
+    if (phone && live) {
+      UI.text(ctx, '◄', x0 + 40, 92, 16, COL.title, 'left');
+      UI.text(ctx, '►', x0 + pw - 40, 92, 16, COL.title, 'right');
+    } else if (arrows) {
       UI.text(ctx, '◄', x0 + 18, 100, 8, COL.title, 'left');
       UI.text(ctx, '►', x0 + pw - 18, 100, 8, COL.title, 'right');
     }
@@ -356,6 +548,12 @@ class SetupScreen {
       y += 10;
     }
     y += 6;
+    if (phone) {
+      const [bx0, by0, bx1, by1] = this.boxes.start;
+      if (s.edit) UI.text(ctx, s.edit.error || 'AUTOMATIC GEARS', cx, by0 + 9, 8, s.edit.error ? COL.bad : COL.dim);
+      else UI.button(ctx, bx0, by0, bx1 - bx0, by1 - by0, s.ready ? 'READY!' : 'START', null, true);
+      return;
+    }
     const gear = (s.manual ? 'MANUAL' : 'AUTOMATIC');
     UI.text(ctx, 'GEARS', bx, y, 8, COL.dim, 'left');
     UI.text(ctx, (s.row === 2 && live ? '◄ ' + gear + ' ►' : gear), bx + bw, y, 8, s.row === 2 && live ? COL.title : COL.text, 'right');
@@ -436,6 +634,7 @@ class StageScreen {
     this.t += dt;
     let fire = false;
     for (let i = 0; i < this.champ.humans.length; i++) fire = fire || Input.menu(i, true).fire;
+    fire = fire || Input.tapped();
     if (this.t > 0.6 && fire) {
       Sfx.select();
       Game.go(new RaceScreen(this.champ, this.race, this.humans));
@@ -458,12 +657,55 @@ class StageScreen {
       const line = (this.humans.length > 1 ? 'P' + (h.slot + 1) + ' ' : '') + h.def.short + '  ACCEL ' + accel + '/5' + (h.points ? '  ' + h.points + ' PTS' : '');
       UI.text(ctx, line, SCREEN_W / 2, 162 + i * 12, 8, COL.p[h.slot]);
     });
-    if (UI.blink(this.t > 0.6)) UI.text(ctx, 'PRESS FIRE TO START', SCREEN_W / 2, 190, 8, COL.title);
+    if (UI.blink(this.t > 0.6)) UI.text(ctx, UI.fire('TO START'), SCREEN_W / 2, 190, 8, COL.title);
   }
 }
 
 // ---- the race ---------------------------------------------------------------------
 const RETRY_DELAY = 1.5; // seconds of OUT OF TIME before the retry panel
+
+// A touch control in a bottom corner: a white arrow on a faint black disc,
+// a quarter of the screen high; a little stronger while held.
+function touchArrow(ctx, x, y, dir, held) {
+  const r = 37;
+  ctx.save();
+  ctx.fillStyle = held ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.15)';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = held ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.5)';
+  ctx.beginPath();
+  const pts = [[-19, 0], [-2, -16], [-2, -7], [17, -7], [17, 7], [-2, 7], [-2, 16]];
+  pts.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](x + px * -dir, y + py));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// The two-item panels over a race (pause, out of time): their tap targets on a phone.
+function panelBox(i) {
+  return [SCREEN_W / 2 - 80, 136 + i * 34, SCREEN_W / 2 + 80, 164 + i * 34];
+}
+function panelTap() {
+  for (let i = 0; i < 2; i++) if (Input.tapIn(...panelBox(i))) return i;
+  return -1;
+}
+function drawPanel(ctx, title, color, items, sel) {
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  if (Input.phone) {
+    UI.panel(ctx, SCREEN_W / 2 - 100, 96, 200, 116);
+    UI.text(ctx, title, SCREEN_W / 2, 108, 16, color);
+    items.forEach((s, i) => {
+      const [x0, y0, x1, y1] = panelBox(i);
+      UI.button(ctx, x0, y0, x1 - x0, y1 - y0, s, null, i === sel);
+    });
+    return;
+  }
+  UI.panel(ctx, SCREEN_W / 2 - 100, 100, 200, 90);
+  UI.text(ctx, title, SCREEN_W / 2, 112, 16, color);
+  UI.menu(ctx, items, sel, SCREEN_W / 2, 144, 18);
+}
 
 class RaceScreen {
   constructor(champ, race, humans) {
@@ -484,7 +726,11 @@ class RaceScreen {
     this.gaveUp = false;
     this.engines = [];
     this.ambience = null;
+    this.rolling = false;           // a phone's car has been touched off after GO
   }
+
+  // Thumbs drive the one player's car.
+  get thumbs() { return this.solo && Input.touchDrive && !Input.pads.length; }
 
   // Everyone in the race is out of time: offer the race again rather than end
   // the championship. (With a player still racing, it carries on as usual.)
@@ -509,7 +755,15 @@ class RaceScreen {
   }
 
   controls() {
-    return this.humans.map(h => Input.drive(this.solo ? 0 : h.slot, this.solo));
+    const ctl = this.humans.map(h => Input.drive(this.solo ? 0 : h.slot, this.solo));
+    // On a phone the car revs on the grid while a thumb is down, waits at GO
+    // for the first touch, and is flat out from then on.
+    if (this.thumbs && !this.rolling) {
+      const held = Input.touches.size > 0;
+      if (this.race.state === 'running' && held) this.rolling = true;
+      else ctl[0] = { ...ctl[0], throttle: held && this.race.state === 'countdown' ? 1 : 0 };
+    }
+    return ctl;
   }
 
   update(dt) {
@@ -531,6 +785,9 @@ class RaceScreen {
 
   step(dt) {
     this.race.update(dt, this.controls());
+    // Any of the race driven by touch marks its records.
+    const me = this.race.humans[0];
+    if (this.thumbs && Input.touches.size && this.race.state === 'running' && !me.finished && !me.out) me.touch = true;
     this.race.humans.forEach((car, i) => {
       const e = this.engines[i];
       if (e) e.update(car.rpm, car.out || car.finished ? 0.3 : car.throttle, car.skid, car.offroad && car.speed > 5 * KMH);
@@ -543,7 +800,8 @@ class RaceScreen {
     this.outT += dt;
     if (this.outT < RETRY_DELAY) return;
     for (const car of this.race.humans) car.msg = null;
-    const m = Input.menu(0, true);
+    const m = Input.menu(0, true), tap = panelTap();
+    if (tap >= 0) { this.retrySel = tap; m.fire = true; }
     if (m.up || m.down) { this.retrySel = 1 - this.retrySel; Sfx.blip(); }
     if (!m.fire) return;
     Sfx.select();
@@ -554,7 +812,8 @@ class RaceScreen {
   }
 
   updatePause() {
-    const m = Input.menu(0, true);
+    const m = Input.menu(0, true), tap = panelTap();
+    if (tap >= 0) { this.pauseSel = tap; m.fire = true; }
     if (m.up || m.down) { this.pauseSel = 1 - this.pauseSel; Sfx.blip(); }
     if (Input.pause() || m.back || (m.fire && this.pauseSel === 0)) {
       this.paused = false;
@@ -586,19 +845,21 @@ class RaceScreen {
       ctx.fillStyle = '#505050';
       ctx.fillRect(0, this.views[0].h + 1, SCREEN_W, 1);
     }
-    if (this.paused) {
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-      UI.panel(ctx, SCREEN_W / 2 - 90, 100, 180, 90);
-      UI.text(ctx, 'PAUSED', SCREEN_W / 2, 112, 16, COL.title);
-      UI.menu(ctx, ['RESUME', 'QUIT RACE'], this.pauseSel, SCREEN_W / 2, 144, 18);
-    } else if (this.retryOffered && this.outT >= RETRY_DELAY) {
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-      UI.panel(ctx, SCREEN_W / 2 - 100, 100, 200, 90);
-      UI.text(ctx, 'OUT OF TIME', SCREEN_W / 2, 112, 16, COL.bad);
-      UI.menu(ctx, ['RETRY RACE', 'GIVE UP'], this.retrySel, SCREEN_W / 2, 144, 18);
+    const panel = this.paused || (this.retryOffered && this.outT >= RETRY_DELAY);
+    const me = this.race.humans[0];
+    if (this.thumbs && !panel && !me.finished && !me.out) {
+      const { left, right } = Input.thumbs();
+      touchArrow(ctx, 44, SCREEN_H - 44, -1, left);
+      touchArrow(ctx, SCREEN_W - 44, SCREEN_H - 44, 1, right);
+      if (!this.rolling && !this.paused) {
+        UI.panel(ctx, 110, 92, 260, 58);
+        UI.text(ctx, 'TOUCH TO GO!', SCREEN_W / 2, 98, 16, COL.title);
+        UI.text(ctx, 'HOLD LEFT/RIGHT TO STEER', SCREEN_W / 2, 120, 8, COL.text);
+        UI.text(ctx, 'TAP THE TOP TO PAUSE', SCREEN_W / 2, 134, 8, COL.dim);
+      }
     }
+    if (this.paused) drawPanel(ctx, 'PAUSED', COL.title, ['RESUME', 'QUIT RACE'], this.pauseSel);
+    else if (panel) drawPanel(ctx, 'OUT OF TIME', COL.bad, ['RETRY RACE', 'GIVE UP'], this.retrySel);
   }
 }
 
@@ -606,9 +867,10 @@ class RaceScreen {
 // Send each human's best lap (and race time, if they finished) to the records.
 function submitRecords(race, humans, done) {
   humans.forEach((h, i) => {
-    const car = race.humans[i], season = race.season.id, entries = [];
-    if (isFinite(car.bestLap)) entries.push({ kind: 'lap', season, car: h.def.id, value: +car.bestLap.toFixed(2) });
-    if (car.finished) entries.push({ kind: 'race', season, car: h.def.id, value: +car.finishTime.toFixed(2) });
+    const car = race.humans[i], season = race.season.id, entries = [], touch = !!car.touch;
+    if (touch) h.touch = true;   // any stage driven by touch marks the championship total
+    if (isFinite(car.bestLap)) entries.push({ kind: 'lap', season, car: h.def.id, value: +car.bestLap.toFixed(2), touch });
+    if (car.finished) entries.push({ kind: 'race', season, car: h.def.id, value: +car.finishTime.toFixed(2), touch });
     Records.submit(h, entries, done && (res => done(h, res)));
   });
 }
@@ -723,7 +985,7 @@ class StandingsScreen {
     });
     const msg = this.over ? 'NO DRIVER QUALIFIED' : this.last ? 'FINAL STANDINGS' : 'NEXT: ' + SEASONS[this.stage + 1].name;
     UI.text(ctx, msg, SCREEN_W / 2, SCREEN_H - 40, 8, this.over ? COL.bad : COL.title);
-    if (UI.blink(this.t > 0.8)) UI.text(ctx, 'PRESS FIRE', SCREEN_W / 2, SCREEN_H - 20, 8, COL.text);
+    if (UI.blink(this.t > 0.8)) UI.text(ctx, UI.fire(), SCREEN_W / 2, SCREEN_H - 20, 8, COL.text);
   }
 }
 
@@ -742,7 +1004,7 @@ class EndScreen {
     this.follow = this.demo.cars[0];
     this.records = {};
     for (const h of champ.humans) {
-      Records.submit(h, [{ kind: 'champ', season: '', car: h.def.id, value: h.points }], res => { this.records[h.slot] = res[0]; });
+      Records.submit(h, [{ kind: 'champ', season: '', car: h.def.id, value: h.points, touch: !!h.touch }], res => { this.records[h.slot] = res[0]; });
     }
   }
 
@@ -782,11 +1044,19 @@ class EndScreen {
       const line = h.name + ': ' + U.ordinal(row.pos) + ' WITH ' + row.pts + ' PTS' + (rec && rec.rank ? ' · ALL-TIME ' + U.ordinal(rec.rank) : '');
       UI.text(ctx, line, cx, 214 + i * 12, 8, COL.p[h.slot]);
     });
-    if (UI.blink(this.t > 1.5)) UI.text(ctx, 'PRESS FIRE', cx, SCREEN_H - 24, 8, COL.text);
+    if (UI.blink(this.t > 1.5)) UI.text(ctx, UI.fire(), cx, SCREEN_H - 24, 8, COL.text);
   }
 }
 
 // ---- online records -----------------------------------------------------------------
+// A little phone after the name: the time was driven on a touch screen.
+function phoneMark(ctx, x, y, col) {
+  ctx.fillStyle = col;
+  ctx.fillRect(x, y - 1, 5, 9);
+  ctx.fillStyle = '#0c0e1a';
+  ctx.fillRect(x + 1, y, 3, 6);
+}
+
 // One page per season (fastest laps and race times) and one for championship
 // totals; left/right turns the page.
 class RecordsScreen {
@@ -800,6 +1070,10 @@ class RecordsScreen {
 
   update() {
     const m = Input.menu(0, true);
+    // A phone: a tap on the left or right third turns the page, ◄ BACK goes back.
+    if (Input.tapIn(0, PAUSE_BAR, SCREEN_W / 3, SCREEN_H)) m.left = true;
+    if (Input.tapIn(SCREEN_W * 2 / 3, PAUSE_BAR, SCREEN_W, SCREEN_H)) m.right = true;
+    m.back = m.back || Input.tapBack();
     if (m.left) { this.page = U.mod(this.page - 1, this.pages); Sfx.blip(); }
     if (m.right) { this.page = U.mod(this.page + 1, this.pages); Sfx.blip(); }
     if (m.fire || m.back) { Sfx.select(); Game.go(new TitleScreen()); }
@@ -810,13 +1084,20 @@ class RecordsScreen {
     drawBackdrop(ctx, season);
     const champ = this.page === SEASONS.length;
     UI.text(ctx, 'RECORDS · ' + (champ ? 'CHAMPIONSHIP' : season.name), SCREEN_W / 2, 6, 16, COL.title);
-    UI.text(ctx, '◄ ► PAGE ' + (this.page + 1) + ' OF ' + this.pages + '  ·  FIRE: BACK', SCREEN_W / 2, SCREEN_H - 14, 8, COL.dim);
+    UI.back(ctx);
+    const page = 'PAGE ' + (this.page + 1) + ' OF ' + this.pages;
+    UI.text(ctx, Input.phone ? '◄ TAP A SIDE: ' + page + ' ►' : '◄ ► ' + page + '  ·  FIRE: BACK', SCREEN_W / 2, SCREEN_H - 14, 8, COL.dim);
     if (Records.state !== 'ready') {
       const msg = Records.state === 'failed' ? 'RECORDS ARE ONLY AVAILABLE ONLINE' : 'LOADING...';
       UI.text(ctx, msg, SCREEN_W / 2, 140, 8, COL.text);
       return;
     }
     const D = Records.data;
+    const shown = champ ? [D.champs] : [D.laps[season.id], D.races[season.id]];
+    if (shown.some(rows => rows && rows.some(r => r.touch))) {
+      phoneMark(ctx, SCREEN_W - 52, 10, COL.dim);
+      UI.text(ctx, 'PHONE', SCREEN_W - 6, 10, 8, COL.dim, 'right');
+    }
     if (champ) {
       this.table(ctx, 'BEST CHAMPIONSHIP TOTALS', D.champs, 34, 14, r => r.value + ' PTS');
     } else {
@@ -838,6 +1119,7 @@ class RecordsScreen {
       if (slot >= 0) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(16, yy - 2, SCREEN_W - 32, rowH); }
       UI.text(ctx, String(i + 1), 34, yy, 8, c, 'right');
       UI.text(ctx, r.name, 44, yy, 8, c, 'left');
+      if (r.touch) phoneMark(ctx, 44 + r.name.length * 8 + 2, yy, c);
       UI.text(ctx, (CAR_BY_ID[r.car] || {}).short || r.car, 150, yy, 8, c, 'left');
       UI.text(ctx, fmt(r), 342, yy, 8, c, 'right');
       UI.text(ctx, r.date, 460, yy, 8, COL.dim, 'right');

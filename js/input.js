@@ -4,7 +4,9 @@
 // Keyboard + gamepad. In a one-player game both keyboard layouts and any
 // gamepad drive player 1; in two-player mode each player has their own.
 // Codes are physical key positions (KeyboardEvent.code), so the layout works
-// the same on non-US keyboards.
+// the same on non-US keyboards. On a touch screen, taps and swipes work the
+// menus and held thumbs drive: a phone without a gamepad (Input.phone) gets
+// the phone menus and one player only.
 // ---------------------------------------------------------------------------
 const KEYMAP = [
   {
@@ -16,6 +18,10 @@ const KEYMAP = [
     gearUp: ['KeyE'], gearDown: ['KeyQ'], fire: ['Space'],
   },
 ];
+const TOUCH_STEER = 0.765;   // a thumb turns this much of a key's full lock
+const PAUSE_BAR = 24;        // canvas rows at the top: a tap there pauses, a touch there doesn't steer
+const TAP_TIME = 400;        // ms: a touch held longer than this is a thumb, not a tap
+const BACK_BOX = [0, 0, 72, 24];   // a tap in the top-left corner goes back
 const GAME_KEYS = new Set([...KEYMAP.flatMap(m => Object.values(m).flat()), 'Escape', 'KeyP', 'KeyM', 'KeyN', 'Backspace']);
 
 const Input = {
@@ -26,12 +32,23 @@ const Input = {
   padHits: [new Set(), new Set(), new Set(), new Set()],
   typed: [],        // printable characters typed this frame
   typing: false,    // a text field has focus: global hotkeys stand down
-  onFirstInput: null,
+  onFirstInput: null,   // browsers only start audio after a key press or touch
+  taps: [],         // canvas points tapped this frame
+  swipes: new Set(), // 'left', 'right', 'up', 'down' swiped this frame
+  touchDevice: false,
+  forcePhone: false, // ?phone, for testing on a desktop
+  touches: new Map(), // pointer id -> canvas x of each thumb held down to drive
+  touchDrive: false, // the last driving input was a touch, not a key
+  onTap: null,      // called at once with each tap (a soft keyboard only opens in the gesture)
+
+  get phone() { return (this.touchDevice || this.forcePhone) && !this.pads.length; },
 
   init() {
     addEventListener('keydown', e => {
-      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      // A text field (the name on a phone) gets its keys.
+      if (GAME_KEYS.has(e.code) && e.target.tagName !== 'INPUT') e.preventDefault();
       if (!e.repeat) this.hits.add(e.code);
+      if (KEYMAP.some(m => [m.left, m.right, m.up, m.down].some(k => k.includes(e.code)))) this.touchDrive = false;
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) this.typed.push(e.key);
       this.held.add(e.code);
       if (this.onFirstInput) this.onFirstInput();
@@ -40,6 +57,60 @@ const Input = {
     addEventListener('blur', () => this.held.clear());
     addEventListener('mousedown', () => this.onFirstInput && this.onFirstInput());
   },
+
+  // A short touch is a tap at a point on the canvas; a drag a swipe; a touch
+  // held still for longer is a thumb let go, neither.
+  // Every touch below the top bar is also a thumb on the wheel while it is
+  // held (the top bar is for pausing).
+  initTouch(canvas) {
+    this.touchDevice = matchMedia('(pointer: coarse) and (hover: none)').matches;
+    const starts = new Map();   // pointer id -> where it went down
+    const at = e => {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * SCREEN_W / r.width, y: (e.clientY - r.top) * SCREEN_H / r.height };
+    };
+    canvas.addEventListener('pointerdown', e => {
+      // No mouse events after it: their mousedown would take the focus off the
+      // name field a tap has just opened.
+      e.preventDefault();
+      const p = at(e);
+      starts.set(e.pointerId, { ...p, t: e.timeStamp });
+      // A mouse click on a desktop isn't a thumb (unless testing with ?phone).
+      if (e.pointerType !== 'mouse' || this.forcePhone) {
+        if (p.y >= PAUSE_BAR) this.touches.set(e.pointerId, p.x);
+        this.touchDrive = true;
+      }
+      if (this.onFirstInput) this.onFirstInput();
+    });
+    addEventListener('pointermove', e => {
+      if (this.touches.has(e.pointerId)) this.touches.set(e.pointerId, at(e).x);
+    });
+    addEventListener('pointerup', e => {
+      const start = starts.get(e.pointerId);
+      starts.delete(e.pointerId);
+      this.touches.delete(e.pointerId);
+      if (!start) return;
+      const p = at(e), dx = p.x - start.x, dy = p.y - start.y;
+      // iOS lets audio start on the end of a touch.
+      if (this.onFirstInput) this.onFirstInput();
+      if (Math.hypot(dx, dy) < 16) {
+        if (e.timeStamp - start.t > TAP_TIME) return;   // a thumb let go
+        this.taps.push(p);
+        if (this.onTap) this.onTap(p);
+      } else {
+        this.swipes.add(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+      }
+    });
+    addEventListener('pointercancel', e => { starts.delete(e.pointerId); this.touches.delete(e.pointerId); });
+    addEventListener('blur', () => this.touches.clear());
+  },
+
+  // Was anything tapped inside this canvas rectangle this frame?
+  tapIn(x0, y0, x1, y1) {
+    return this.taps.some(t => t.x >= x0 && t.x < x1 && t.y >= y0 && t.y < y1);
+  },
+  tapped() { return this.taps.length > 0; },
+  tapBack() { return this.tapIn(...BACK_BOX); },
 
   // Call once per frame before reading input.
   poll() {
@@ -65,6 +136,8 @@ const Input = {
   endFrame() {
     this.hits.clear();
     this.typed.length = 0;
+    this.taps.length = 0;
+    this.swipes.clear();
     for (const s of this.padHits) s.clear();
   },
 
@@ -80,6 +153,7 @@ const Input = {
 
   // Driving controls for one player.
   drive(player, solo) {
+    if (solo && this.touchDrive && !this.pads.length) return this.touchControls();
     let steer = 0, throttle = 0, brake = 0, gearUp = false, gearDown = false;
     for (const m of this.maps(player, solo)) {
       if (this.isHeld(m.left)) steer -= 1;
@@ -102,7 +176,26 @@ const Input = {
     return { steer: U.clamp(steer, -1, 1), throttle: U.clamp(throttle, 0, 1), brake: U.clamp(brake, 0, 1), gearUp, gearDown };
   },
 
-  // Edge-triggered menu actions for one player.
+  // Thumbs: the car is always flat out (the race screen holds it until the
+  // first touch) on automatic gears; a thumb on the left or right half
+  // steers, gentler than a key, and both or none go straight on. No brakes:
+  // every bend can be taken flat out.
+  touchControls() {
+    const { left, right } = this.thumbs();
+    return { steer: ((right ? 1 : 0) - (left ? 1 : 0)) * TOUCH_STEER, throttle: 1, brake: 0, gearUp: false, gearDown: false };
+  },
+
+  // Which halves of the screen have a thumb on them.
+  thumbs() {
+    let left = false, right = false;
+    for (const x of this.touches.values()) {
+      if (x < SCREEN_W / 2) left = true;
+      else right = true;
+    }
+    return { left, right };
+  },
+
+  // Edge-triggered menu actions for one player (swipes count for player 1).
   menu(player, solo) {
     const out = { left: false, right: false, up: false, down: false, fire: false, back: false };
     for (const m of this.maps(player, solo)) {
@@ -114,6 +207,7 @@ const Input = {
     }
     if (solo) out.fire = out.fire || this.key('Space') || this.key('Enter');
     out.back = this.key('Escape') || this.key('Backspace');
+    if (solo || player === 0) for (const d of this.swipes) out[d] = true;
     const pad = this.padMenu(player, solo);
     for (const k in out) out[k] = out[k] || pad[k];
     return out;
@@ -134,10 +228,12 @@ const Input = {
     return out;
   },
 
+  // Fire, or a tap anywhere.
   anyFire() {
-    return this.menu(0, true).fire;
+    return this.menu(0, true).fire || this.tapped();
   },
+  // A tap on the top bar pauses (and resumes) a race.
   pause() {
-    return this.key('Escape') || this.key('KeyP') || this.padHits.some(h => h.has(9));
+    return this.key('Escape') || this.key('KeyP') || this.padHits.some(h => h.has(9)) || this.tapIn(0, 0, SCREEN_W, PAUSE_BAR);
   },
 };

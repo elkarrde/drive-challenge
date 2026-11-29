@@ -4,6 +4,24 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.2.0 — 2026-11-29
+
+- Phones: touch controls, as in Super Road Race. The car is always flat out on automatic
+  gears; hold the left or right half of the screen to steer (a little gentler than a key),
+  with an arrow in each bottom corner that lights up while held. On the grid a thumb revs
+  the engine; after GO the car waits for the first touch. Tap the top of the screen to pause.
+- Phone menus: big RACE / RECORDS / CONTROLS buttons on the title (one player only), taps
+  and swipes on the car select (tap the name to rename it with the phone's keyboard), a
+  START button, tap to go on, ◄ BACK in the top-left corner, big buttons on the pause and
+  out-of-time panels, and a TURN YOUR PHONE SIDEWAYS notice held upright. Android goes
+  full screen when a race starts. `?phone` tries it on a desktop, with the mouse as a thumb.
+- Phone title: SOUND and MUSIC buttons step through the levels, as N and M do on a keyboard.
+- Records driven on a touch screen get a little phone after the name (and a PHONE key on
+  pages that have any); a championship total counts as touch if any of its stages was. The
+  server keeps the flag (a new `touch` column, added to the existing table on first use);
+  existing records stay as they were.
+- A mouse click picks title menu items and moves past the results on a desktop too.
+
 ## 2.1.0 — 2026-10-20
 
 - Out of time? A panel offers RETRY RACE (back to the stage card, same stage, points

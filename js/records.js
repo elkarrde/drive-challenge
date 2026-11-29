@@ -22,7 +22,7 @@ const Records = {
       .catch(() => { this.state = 'failed'; });
   },
 
-  // entries: [{kind: 'lap'|'race'|'champ', season, car, value}]. `done` gets
+  // entries: [{kind: 'lap'|'race'|'champ', season, car, value, touch}]. `done` gets
   // the server's results ([{kind, season, rank, improved}]) and is not called
   // when the submission fails.
   submit(player, entries, done) {

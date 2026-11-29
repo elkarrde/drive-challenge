@@ -1,14 +1,14 @@
 # Status
 
-*Last updated: 2026-10-19*
+*Last updated: 2026-11-29*
 
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.1.0 |
+| Version | v2.2.0 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, 2026-10-19; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.2.0 on 2026-11-29; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -39,3 +39,13 @@ Players can be renamed on the car-select screen. Each profile is a UUID plus a n
 `localStorage`, and championship points are keyed by the UUID. The rename flow (typing, the
 letter picker, the name rules, persistence) and id-keyed standings were checked headlessly;
 the gamepad letter picker hasn't been tried on real hardware.
+
+2.2.0 brings Super Road Race's phone controls: always flat out, a thumb on either half
+steers at 0.765 of full lock, automatic gears, tap menus. A headless sim (autopilot's line,
+throttle pinned, no brakes, steering only left/straight/right) runs every stage and car with
+no time off the road and laps about 1% quicker than the autopilot, so no bend needs braking
+and the record minimums stay safe. The whole phone flow (title, controls, car select, name
+via the hidden field, stage card, grid, steering, pause, out of time, records) was checked in
+headless Chrome with `?phone`; not yet tried on a real phone. Phone title has SOUND and
+MUSIC buttons; touch-driven records carry a phone mark (`touch` column, migrated in place
+on an existing database; tested against PHP 8.3 in Docker with a pre-2.2.0 database).
