@@ -33,9 +33,20 @@ const Sfx = {
     return VOLUME_STEPS[this.vol][0];
   },
 
+  // Quiet while the window is out of focus or the tab hidden (since 2.4.1, as
+  // in Super On-and-Off Road): the context is suspended, so everything stops
+  // where it was and picks up there once the window has the focus again.
+  away: false,
+  awayFrom(on) {
+    this.away = on;
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    if (on) this.ctx.suspend().catch(() => {});
+    else this.ctx.resume().catch(() => {});
+  },
+
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended' && !this.away) this.ctx.resume();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;

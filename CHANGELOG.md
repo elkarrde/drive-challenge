@@ -4,6 +4,13 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.4.1 — 2026-11-29
+
+- A race pauses itself when the window loses focus (another window, tab or app), as in Super
+  On-and-Off Road; RESUME, Esc or P carries on.
+- No sound while the window is out of focus or the tab hidden, on every screen; it picks up
+  where it was once the window is back (as in Super On-and-Off Road).
+
 ## 2.4.0 — 2026-11-29
 
 - The server keeps a log of the races: each race a player finishes (its season, car, place

@@ -20,6 +20,13 @@
   }
   addEventListener('resize', fit);
   fit();
+  // Out of focus or hidden: no sound until it's back (a race pauses itself too).
+  addEventListener('blur', () => Sfx.awayFrom(true));
+  addEventListener('focus', () => Sfx.awayFrom(false));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) Sfx.awayFrom(true);
+    else if (document.hasFocus()) Sfx.awayFrom(false);
+  });
   // A race left by closing the tab still reaches the race log.
   addEventListener('pagehide', () => { if (Game.screen && Game.screen.pagehide) Game.screen.pagehide(); });
 

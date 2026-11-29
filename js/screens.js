@@ -739,8 +739,30 @@ class RaceScreen {
     return !this.gaveUp && this.race.humans.every(h => h.out);
   }
 
-  enter() { this.startSound(); Music.play(this.race.season.id); Music.level(0.7); }
-  leave() { this.stopSound(); Music.pause(false); Music.level(1); }
+  enter() {
+    this.startSound();
+    Music.play(this.race.season.id);
+    Music.level(0.7);
+    // Out of focus (another window, tab or app): the race pauses, as in Super
+    // On-and-Off Road. Not over the out-of-time panel, which waits anyway.
+    this.onBlur = () => { if (!this.paused && this.race.state !== 'over' && !this.retryOffered) this.pause(true); };
+    addEventListener('blur', this.onBlur);
+  }
+  leave() {
+    removeEventListener('blur', this.onBlur);
+    this.stopSound();
+    Music.pause(false);
+    Music.level(1);
+  }
+
+  // quiet: paused by losing the focus, so no blip (it would sound on the way back).
+  pause(quiet) {
+    this.paused = true;
+    this.pauseSel = 0;
+    this.stopSound();
+    Music.pause(true);
+    if (!quiet) Sfx.blip();
+  }
 
   // Left before the results (quit, or the tab closed): the race log hears how
   // far each human got, and one who had finished keeps the race and its times.
@@ -779,14 +801,7 @@ class RaceScreen {
   update(dt) {
     if (this.paused) return this.updatePause();
     if (this.retryOffered) return this.updateRetry(dt);
-    if (Input.pause()) {
-      this.paused = true;
-      this.pauseSel = 0;
-      this.stopSound();
-      Music.pause(true);
-      Sfx.blip();
-      return;
-    }
+    if (Input.pause()) return this.pause();
     this.step(dt);
     if (this.race.state === 'over') {
       this.logged = true;          // the results screen sends it

@@ -5,7 +5,7 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.4.0 |
+| Version | v2.4.1 |
 | Build | n/a |
 | Tests | none |
 | Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.4.0 on 2026-11-29; records API since 2026-10-19) |
