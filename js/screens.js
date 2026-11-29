@@ -1112,9 +1112,8 @@ class RecordsScreen {
       UI.text(ctx, 'NO RECORDS YET', SCREEN_W / 2, y + 16, 8, COL.dim);
       return;
     }
-    const mine = [0, 1].map(i => Profiles.get(i).id);
     rows.forEach((r, i) => {
-      const yy = y + 13 + i * rowH, slot = mine.indexOf(r.uuid);
+      const yy = y + 13 + i * rowH, slot = r.mine ? r.mine - 1 : -1;
       const c = slot >= 0 ? COL.p[slot] : COL.text;
       if (slot >= 0) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(16, yy - 2, SCREEN_W - 32, rowH); }
       UI.text(ctx, String(i + 1), 34, yy, 8, c, 'right');

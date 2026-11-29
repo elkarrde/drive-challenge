@@ -1,12 +1,26 @@
 <?php
 // ---------------------------------------------------------------------------
 // Public records endpoint.
-//   GET   → every table: {version, laps: {season: [...]}, races: {...}, champs: [...]}
-//   POST  → {version, uuid, name, entries: [{kind, season, car, value, touch?}]}
+//   GET   → every table: {version, laps: {season: [...]}, races: {...}, champs: [...]};
+//           a row is {name, car, value, date, touch, mine?}: mine is 1 or 2 on the
+//           rows of the players in the X-Player and X-Player-2 headers. UUIDs
+//           never go out (since 2.3.0): a UUID is all it takes to post records
+//           as that player, and on the site's Profile page to be them.
+//           With X-Player, `me` is that player's own {name, named} (the name the
+//           server keeps and when it was chosen, ms; the game takes it when it's
+//           newer than its own) and, for a UUID the Profile page merged into
+//           another, `id`: the player it is now, which the game switches to.
+//   POST  → {version, uuid, name, named?, entries: [{kind, season, car, value, touch?}]}
 //           records each entry that beats the player's own best (touch: driven
 //           on a touch screen, marked in the tables) and answers
 //           {results: [{kind, season, rank, improved}]}; rank is the place in
-//           the top 10, or null.
+//           the top 10, or null. named: when the name was chosen (ms); the
+//           newest choice wins. A retired UUID (below) gets 409 {error: 'retired'}.
+//   POST  → {op: 'adopt', from, to, name?, named?} (since 2.3.0): the game's own player 1 from
+//           before the site's player (iso3200.player) moves onto it, or onto a
+//           new UUID where the browser has none: everything of `from` goes to
+//           `to` and `from` is retired; `to` takes the name (take_name()). Answers
+//           {adopted: bool}; safe to repeat.
 // ---------------------------------------------------------------------------
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
@@ -14,14 +28,28 @@ require __DIR__ . '/lib.php';
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $db = db();
+        $mine = [];
+        foreach (['HTTP_X_PLAYER' => 1, 'HTTP_X_PLAYER_2' => 2] as $h => $slot) {
+            $u = $_SERVER[$h] ?? '';
+            if (valid_uuid($u)) $mine[resolve_player($db, $u)] ??= $slot;
+        }
         $out = ['version' => RECORDS_VERSION, 'laps' => [], 'races' => [], 'champs' => []];
         foreach (tables() as [$kind, $season]) {
             $rows = array_map(fn($r) => [
-                'uuid' => $r['uuid'], 'name' => $r['name'], 'car' => $r['car'],
+                'name' => $r['name'], 'car' => $r['car'],
                 'value' => (float)$r['value'], 'date' => $r['date'], 'touch' => (bool)$r['touch'],
-            ], top($db, $kind, $season));
+            ] + (isset($mine[$r['uuid']]) ? ['mine' => $mine[$r['uuid']]] : []), top($db, $kind, $season));
             if ($kind === 'champ') $out['champs'] = $rows;
             else $out[$kind . 's'][$season] = $rows;
+        }
+        $asked = $_SERVER['HTTP_X_PLAYER'] ?? '';
+        if (valid_uuid($asked) && !retired($db, $asked)) {
+            $uuid = resolve_player($db, $asked);
+            $q = $db->prepare('SELECT name, named FROM players WHERE uuid = ?');
+            $q->execute([$uuid]);
+            $p = $q->fetch();
+            $out['me'] = ($p ? ['name' => $p['name'], 'named' => $p['named'] === null ? 0 : (int)$p['named']] : [])
+                + ($uuid !== $asked ? ['id' => $uuid] : []);
         }
         json_out(200, $out);
         exit;
@@ -33,10 +61,52 @@ try {
 
     $raw = file_get_contents('php://input', false, null, 0, 4096);
     $in = json_decode((string)$raw, true);
+    $now = time();
+    $stamp = gmdate('Y-m-d H:i:s', $now);
+
+    if (is_array($in) && ($in['op'] ?? null) === 'adopt') {
+        $from = $in['from'] ?? null;
+        $to = $in['to'] ?? null;
+        if (!valid_uuid($from) || !valid_uuid($to) || $from === $to) {
+            json_out(400, ['error' => 'bad request']);
+            exit;
+        }
+        $db = db();
+        if (!rate_ok($db, address_hash(), $now)) {
+            json_out(429, ['error' => 'too many submissions, try again later']);
+            exit;
+        }
+        // Done already (a retry after a lost answer): fine, if it went to the same place.
+        $q = $db->prepare("SELECT new FROM aliases WHERE old = ? AND kind = 'adopt'");
+        $q->execute([$from]);
+        $done = $q->fetchColumn();
+        if ($done !== false) {
+            json_out($done === resolve_player($db, $to) ? 200 : 409, $done === resolve_player($db, $to) ? ['adopted' => true] : ['error' => 'retired']);
+            exit;
+        }
+        if (retired($db, $to)) {
+            json_out(409, ['error' => 'retired']);
+            exit;
+        }
+        // A player 1 who never set a record has nothing to move.
+        $q = $db->prepare('SELECT 1 FROM players WHERE uuid = ?');
+        $q->execute([$from]);
+        if (!$q->fetchColumn()) {
+            json_out(200, ['adopted' => false]);
+            exit;
+        }
+        merge_player($db, $from, $to, 'adopt', $stamp);
+        // The site player's name, where the browser has one (the newest choice wins).
+        $name = clean_name(is_string($in['name'] ?? null) ? $in['name'] : '');
+        if ($name !== '' && !in_array($name, AI_DRIVERS, true)) take_name($db, $to, $name, $in['named'] ?? null, $stamp);
+        json_out(200, ['adopted' => true]);
+        exit;
+    }
+
     $uuid = is_array($in) ? ($in['uuid'] ?? '') : '';
     $name = clean_name(is_array($in) && is_string($in['name'] ?? null) ? $in['name'] : '');
     $entries = is_array($in) ? ($in['entries'] ?? null) : null;
-    if (!is_string($uuid) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $uuid)
+    if (!valid_uuid($uuid)
         || $name === '' || in_array($name, AI_DRIVERS, true)
         || !is_array($entries) || count($entries) < 1 || count($entries) > 3) {
         json_out(400, ['error' => 'bad request']);
@@ -48,23 +118,19 @@ try {
     }
 
     $db = db();
-    $now = time();
-    $ip = hash('sha256', (config()['salt'] ?? 'drive-challenge') . ($_SERVER['REMOTE_ADDR'] ?? ''));
-    $db->prepare('DELETE FROM hits WHERE t < ?')->execute([$now - 3600]);
-    $q = $db->prepare('SELECT COUNT(*) FROM hits WHERE ip = ?');
-    $q->execute([$ip]);
-    if ((int)$q->fetchColumn() >= RATE_LIMIT) {
+    if (retired($db, $uuid)) {
+        json_out(409, ['error' => 'retired']);
+        exit;
+    }
+    $uuid = resolve_player($db, $uuid);
+    if (!rate_ok($db, address_hash(), $now)) {
         json_out(429, ['error' => 'too many submissions, try again later']);
         exit;
     }
-    $db->prepare('INSERT INTO hits (ip, t) VALUES (?, ?)')->execute([$ip, $now]);
 
-    $stamp = gmdate('Y-m-d H:i:s', $now);
     $db->beginTransaction();
-    // The latest name wins, so a renamed player's records follow the new name.
-    $db->prepare('INSERT INTO players (uuid, name, updated) VALUES (?, ?, ?)
-        ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, updated = excluded.updated')
-        ->execute([$uuid, $name, $stamp]);
+    // The newest chosen name wins, so a renamed player's records follow it.
+    take_name($db, $uuid, $name, $in['named'] ?? null, $stamp);
 
     $results = [];
     foreach ($entries as $e) {

@@ -43,7 +43,14 @@ Each race sends the players' best lap and race time to `api/records.php`, and th
 championship sends the points total. The server keeps every player's personal best and the
 game shows the top 10 of each table under **RECORDS** on the title screen: fastest laps and
 race times per season, and championship totals. Records follow the player profile (a UUID
-saved in the browser), so a renamed player keeps them.
+saved in the browser), so a renamed player keeps them. The tables never show the UUIDs.
+
+Player 1 is also the player of the site's Profile page (https://iso3200.net/players/,
+shared with Super On-and-Off Road): one name across the games, best times and places per
+season and the championship there, devices linked into one profile, and the Telegram bot
+and AI apps (MCP) can read them. The first time a browser runs 2.3.0, player 1's records
+move onto the site's player (or a new one) and the old UUID retires. Player 2 stays the
+game's own.
 
 The endpoint needs PHP 8 with `pdo_sqlite`. It stores everything in `api/data/records.sqlite`,
 which `api/data/.htaccess` keeps off the web. Impossible results (faster than the cars can
@@ -52,8 +59,11 @@ times an hour. Bad entries can be removed at `api/admin.php`, whose password has
 `api/data/config.php` on the server (not in git):
 
 ```php
-<?php return ['admin_hash' => '<password_hash() output>', 'salt' => '<random string>'];
+<?php return ['admin_hash' => '<password_hash() output>', 'salt' => '<random string>',
+    'players_secret' => '<random string, the same as this game\'s key in the Profile page\'s config>'];
 ```
+
+Without `players_secret`, `api/players.php` (the Profile page's side) is switched off.
 
 Run as a static site (or from `file://`), the game works without records.
 

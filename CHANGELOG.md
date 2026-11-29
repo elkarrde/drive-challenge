@@ -4,6 +4,21 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.3.0 — 2026-11-29
+
+- The game joins the site's Profile page (https://iso3200.net/players/), beside Super
+  On-and-Off Road. Player 1 is the site's player: one name across the games (renaming in
+  either place reaches both), best laps, race times and places per season and the best
+  championship total on the Profile page, devices linked into one profile, and the
+  Telegram bot's /me and /records and the AI apps (MCP) can read them. Player 2 stays the
+  game's own.
+- The first time a browser runs 2.3.0, player 1's records move onto the site's player (or a
+  new UUID where the browser has none), and the old UUID is retired.
+- The public records no longer carry the players' UUIDs (a UUID is all it takes to post as
+  that player, and now to be them on the Profile page); the game's own rows come back marked.
+- Names keep when they were chosen, so the newest choice wins across devices and games.
+- Records are kept.
+
 ## 2.2.0 — 2026-11-29
 
 - Phones: touch controls, as in Super Road Race. The car is always flat out on automatic

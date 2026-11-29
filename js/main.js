@@ -49,6 +49,12 @@
     Input.forcePhone = new URLSearchParams(location.search).has('phone');
     Input.touchDrive = Input.phone;
     Input.onFirstInput = () => Sfx.init();
+    // Player 1 is the site's player (../players/): follow it, move a player 1
+    // from before 2.3.0 onto it once, and read what the server keeps of them.
+    Profiles.load();
+    Profiles.watch(() => Records.load());
+    Profiles.adopt(() => Records.load());
+    Records.load();
     Sfx.load();
     Sprites.init();
     Music.init();

@@ -31,7 +31,7 @@ Classic `<script>` files (not ES modules, so `file://` works) that share top-lev
 |:--|:--|
 | `js/util.js` | `U`: math, seeded RNG (mulberry32), colour helpers, formatting |
 | `js/data.js` | Constants, `SURFACES`, `CARS` (ratings, paint, gearing, engine voice), `SEASONS`, AI names |
-| `js/profiles.js` | `Profiles`: one player profile per slot (UUID + name) in `localStorage`; name rules |
+| `js/profiles.js` | `Profiles`: one player profile per slot (UUID + name) in `localStorage`; name rules. Player 1 is the site's player (`iso3200.player`, shared with the Profile page and Super On-and-Off Road); a pre-2.3.0 player 1 is moved onto it once (`adopt`) |
 | `js/physics.js` | `Physics.derive` maps the 1–5 ratings to numbers; `stepCar` is shared by humans and AI |
 | `js/sprites.js` | Procedural pixel art: scenery, three car rear views (steer poses, brake lights), parallax backgrounds |
 | `js/track.js` | `Track`: seeded segment course per season, closed loop, scenery placement |
@@ -39,13 +39,14 @@ Classic `<script>` files (not ES modules, so `file://` works) that share top-lev
 | `js/render.js` | Segment-based pseudo-3D renderer (Jake Gordon style), weather, HUD; one `view` per screen half |
 | `js/audio.js` | `Sfx`: synthesised engines, tyre squeal, effects, rain |
 | `js/music.js` | `Music`: step-sequenced chiptune, one song per season plus title; `SONGS` data at the top |
-| `js/records.js` | `Records`: loads and submits online records (`api/records.php`); fails quietly offline |
+| `js/records.js` | `Records`: loads and submits online records (`api/records.php`); fails quietly offline. The tables carry no UUIDs, only `mine` (1 or 2) |
 | `js/input.js` | Keyboard (`e.code`) + Gamepad API; per-player `drive()` / `menu()` |
 | `js/screens.js` | `Game` state machine and screens: title (attract race), setup, stage card, race, results, standings, end |
 | `js/main.js` | Canvas scaling, font wait, fixed 60 Hz loop |
 
-The records server is `api/`: `lib.php` (rules, storage, validation), `records.php` (public
-GET/POST) and `admin.php` (password-protected deletes). It uses SQLite in `api/data/`, which
+The records server is `api/`: `lib.php` (rules, storage, validation, merging players),
+`records.php` (public GET/POST, and the one-time `adopt`), `players.php` (the Profile page's
+contract, since 2.3.0; see below) and `admin.php` (password-protected deletes). It uses SQLite in `api/data/`, which
 is git-ignored except its `.htaccess`, and which the deploy never touches. To test it, serve
 the repo with PHP (the local PHP has no SQLite; use the official image):
 `docker run --rm -u $(id -u):$(id -g) -v $PWD:/app -p 8099:8099 php:8.3-cli php -S 0.0.0.0:8099 -t /app`.
@@ -64,6 +65,15 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
   (`Race.darkAt`: night on lap 1, light through lap 2, by each driver's own progress) and
   `sight`, which slows the computer drivers and the time allowance to match while it applies.
 - Keys are physical codes; never bind Ctrl (Ctrl+W closes the tab).
+- **The Profile page** (`../players`, https://iso3200.net/players/) reads this game through
+  `api/players.php` (POST JSON, header `X-Players-Key` = `players_secret` in
+  `api/data/config.php`; the panel's config holds the same as this game's `key`). It answers
+  `profile`, `merge`, `rename`, `year` (always null), and `tracks`, `board`, `records` for the
+  MCP server; `feats`, `week`, `activity` and `weekly` get 501 (no race history yet). A merged
+  UUID answers as its new player (`aliases`, kind `merge`); a pre-2.3.0 player 1 moved by
+  `adopt` is retired (kind `adopt`: it was public in the old tables), and its records are refused.
+- **UUIDs never go out** of the public endpoint: a UUID is a player's only credential, here
+  and on the Profile page.
 - Championship points are keyed by id (profile UUID for humans, `ai-<n>` for the roster),
   never by name. Names are display labels only.
 - While a text field has focus, `Input.typing` is set and global hotkeys (M, N) stand down.

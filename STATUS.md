@@ -5,10 +5,10 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.2.0 |
+| Version | v2.3.0 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.2.0 on 2026-11-29; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.3.0 on 2026-11-29; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -49,3 +49,13 @@ via the hidden field, stage card, grid, steering, pause, out of time, records) w
 headless Chrome with `?phone`; not yet tried on a real phone. Phone title has SOUND and
 MUSIC buttons; touch-driven records carry a phone mark (`touch` column, migrated in place
 on an existing database; tested against PHP 8.3 in Docker with a pre-2.2.0 database).
+
+2.3.0 joins the site's Profile page (`../players`): player 1 is the site's player
+(`iso3200.player`), `api/players.php` answers the panel (profile, merge, rename, year, and the
+MCP reads), and the public records stopped carrying UUIDs. Tested on a local copy of the whole
+site (panel, Super On-and-Off Road, this game, with the 24 Oct records backup) in PHP 8.3 Docker
+and headless Chrome: the one-time adopt with and without a site player and in a new browser,
+retired UUIDs refused, panel merges keeping the better time per table, renames both ways, a
+link-code join across both games, the Profile page, Telegram /me and /records (mock bot), and
+every MCP tool for this game. The live database was backed up first to
+`api/data/backups/records-2026-11-29-pre-v2.3.0.sqlite` and Filen (`drive-challenge/backups/`).
