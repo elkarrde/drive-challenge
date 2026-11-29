@@ -11,7 +11,8 @@
       rating of 3½ (was 2, as in the dry); re-tested by hand, good now
 - [ ] Try it with a gamepad (no gamepad at hand yet)
 - [x] Phones: touch driving (always flat out, two steering arrows) and tap menus (2.2.0)
-- [ ] Hand play-test on a real phone (iOS and Android)
+- [x] Hand play-test on a real phone: Android (Motorola moto e13), playable, menu buttons big enough, steering (0.765) good, rotate overlay shows (2026-11-29)
+- [ ] Hand play-test on an iPhone
 - [x] Phones: mark touch-driven times on the records (`touch` column in `api/`)
 - [x] Phones: SOUND and MUSIC buttons on the title (as in Super Road Race)
 - [ ] Music and sound levels during a race on a phone (no way yet, in either game)
