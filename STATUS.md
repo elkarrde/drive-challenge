@@ -46,7 +46,7 @@ throttle pinned, no brakes, steering only left/straight/right) runs every stage 
 no time off the road and laps about 1% quicker than the autopilot, so no bend needs braking
 and the record minimums stay safe. The whole phone flow (title, controls, car select, name
 via the hidden field, stage card, grid, steering, pause, out of time, records) was checked in
-headless Chrome with `?phone`; played on a real Android phone (Motorola moto e13, 2026-11-29: menu buttons big enough, steering at 0.765 feels right, the turn-sideways overlay shows); iOS not yet tried. Phone title has SOUND and
+headless Chrome with `?phone`; played on a real Android phone (Motorola moto e13, 2026-11-29: menu buttons big enough, steering at 0.765 feels right, the turn-sideways overlay shows; a full evening of championship races on it, competitive with the desktop); iOS not yet tried. Phone title has SOUND and
 MUSIC buttons; touch-driven records carry a phone mark (`touch` column, migrated in place
 on an existing database; tested against PHP 8.3 in Docker with a pre-2.2.0 database).
 
