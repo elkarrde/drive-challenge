@@ -51,10 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!empty($_SESSION['admin'])) {
         $db = db();
         if ($action === 'delete') {
-            $db->prepare('DELETE FROM records WHERE id = ?')->execute([(int)($_POST['id'] ?? 0)]);
+            // The time goes from the log too (since 2.4.0), so it counts nowhere (weekly bests, the year's records).
+            $id = (int)($_POST['id'] ?? 0);
+            $db->prepare('DELETE FROM times WHERE id IN (SELECT t.id FROM times t JOIN records r ON r.id = ?
+                AND t.version = r.version AND t.kind = r.kind AND t.season = r.season AND t.uuid = r.uuid AND t.value = r.value)')->execute([$id]);
+            $db->prepare('DELETE FROM records WHERE id = ?')->execute([$id]);
             $msg = 'Entry deleted.';
         } elseif ($action === 'delete_player') {
-            $db->prepare('DELETE FROM records WHERE uuid = ?')->execute([(string)($_POST['uuid'] ?? '')]);
+            // Everything: their records, every time they sent and their race log.
+            $uuid = (string)($_POST['uuid'] ?? '');
+            foreach (['records', 'times', 'races', 'unfinished'] as $t) $db->prepare("DELETE FROM $t WHERE uuid = ?")->execute([$uuid]);
             $msg = 'All entries from that player deleted.';
         }
     }

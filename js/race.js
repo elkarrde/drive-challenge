@@ -202,6 +202,7 @@ class Race {
         if (!h.finished && h.timeLeft <= 0) {
           h.timeLeft = 0;
           h.out = true;
+          h.outTime = this.time;       // driven until then (the race log)
           this.message(h, 'OUT OF TIME', '', 99);
           Sfx.outOfTime();
         }

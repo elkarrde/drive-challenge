@@ -44,9 +44,15 @@ Classic `<script>` files (not ES modules, so `file://` works) that share top-lev
 | `js/screens.js` | `Game` state machine and screens: title (attract race), setup, stage card, race, results, standings, end |
 | `js/main.js` | Canvas scaling, font wait, fixed 60 Hz loop |
 
-The records server is `api/`: `lib.php` (rules, storage, validation, merging players),
-`records.php` (public GET/POST, and the one-time `adopt`), `players.php` (the Profile page's
-contract, since 2.3.0; see below) and `admin.php` (password-protected deletes). It uses SQLite in `api/data/`, which
+The records server is `api/`: `lib.php` (rules, storage, validation, merging players, the
+race log), `records.php` (public GET/POST, and the one-time `adopt`), `players.php` (the
+Profile page's contract, since 2.3.0; see below), `wrapped.php` (a player's year in review,
+since 2.4.0) and `admin.php` (password-protected deletes). Since 2.4.0 a POST may carry the
+race log's part: `race` (a race finished: season, car, place, time) or `unfinished` (left
+after GO: out of time, quit, retried, the tab closed; seconds driven, laps completed), sent by
+`submitRecords()` in `js/screens.js` (`raceLog()`; a closed tab through `sendBeacon` from
+`RaceScreen.pagehide`). The server keeps them in `races` and `unfinished`, and every time
+sent in `times` (it starts with the records table's personal bests). It uses SQLite in `api/data/`, which
 is git-ignored except its `.htaccess`, and which the deploy never touches. To test it, serve
 the repo with PHP (the local PHP has no SQLite; use the official image):
 `docker run --rm -u $(id -u):$(id -g) -v $PWD:/app -p 8099:8099 php:8.3-cli php -S 0.0.0.0:8099 -t /app`.
@@ -68,8 +74,10 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
 - **The Profile page** (`../players`, https://iso3200.net/players/) reads this game through
   `api/players.php` (POST JSON, header `X-Players-Key` = `players_secret` in
   `api/data/config.php`; the panel's config holds the same as this game's `key`). It answers
-  `profile`, `merge`, `rename`, `year` (always null), and `tracks`, `board`, `records` for the
-  MCP server; `feats`, `week`, `activity` and `weekly` get 501 (no race history yet). A merged
+  `profile`, `merge`, `rename`, `year`, `weekly` (the Monday summary), and `tracks`, `board`,
+  `records`, `week`, `activity` for the MCP server, in the shapes Super On-and-Off Road gives;
+  `feats` gets 501 (no achievements). Records taken from someone go to the panel's
+  `notify.php` (`players_notify` in the config; championship totals with `unit: 'points'`). A merged
   UUID answers as its new player (`aliases`, kind `merge`); a pre-2.3.0 player 1 moved by
   `adopt` is retired (kind `adopt`: it was public in the old tables), and its records are refused.
 - **UUIDs never go out** of the public endpoint: a UUID is a player's only credential, here

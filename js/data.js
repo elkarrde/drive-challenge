@@ -6,7 +6,7 @@
 //   minor – new features
 //   build – fixes and balance tweaks
 // Bump it with every deploy, tag the commit vX.Y.Z and add a CHANGELOG.md entry.
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 
 // ---------------------------------------------------------------------------
 // World / projection constants

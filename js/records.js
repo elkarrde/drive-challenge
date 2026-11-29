@@ -28,15 +28,23 @@ const Records = {
 
   // entries: [{kind: 'lap'|'race'|'champ', season, car, value, touch}]. `done` gets
   // the server's results ([{kind, season, rank, improved}]) and is not called
-  // when the submission fails.
-  submit(player, entries, done) {
-    if (!entries.length || location.protocol === 'file:') return;
+  // when the submission fails. `log` is the race log's part (since 2.4.0):
+  // {race: {season, car, place, time, touch}} for a race finished, or
+  // {unfinished: {season, car, time, laps}} for one left after GO. `beacon`:
+  // the page is going away, so hand it to the browser (no answer).
+  submit(player, entries, done, log, beacon) {
+    if ((!entries.length && !log) || location.protocol === 'file:') return;
     // Player 1's name says when it was chosen, so the newest choice wins across devices.
     const one = Profiles.get(0), named = player.id === one.id && one.site ? one.named || 0 : undefined;
+    const body = JSON.stringify({ version: RECORDS_VERSION, uuid: player.id, name: player.name, named, entries, ...log });
+    if (beacon) {
+      try { navigator.sendBeacon(this.URL, new Blob([body], { type: 'application/json' })); } catch (e) { /* ignore */ }
+      return;
+    }
     fetch(this.URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ version: RECORDS_VERSION, uuid: player.id, name: player.name, named, entries }),
+      body,
     })
       .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(d => {

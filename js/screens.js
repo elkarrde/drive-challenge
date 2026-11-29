@@ -727,6 +727,7 @@ class RaceScreen {
     this.engines = [];
     this.ambience = null;
     this.rolling = false;           // a phone's car has been touched off after GO
+    this.logged = false;            // the race log has heard how this race went
   }
 
   // Thumbs drive the one player's car.
@@ -740,6 +741,15 @@ class RaceScreen {
 
   enter() { this.startSound(); Music.play(this.race.season.id); Music.level(0.7); }
   leave() { this.stopSound(); Music.pause(false); Music.level(1); }
+
+  // Left before the results (quit, or the tab closed): the race log hears how
+  // far each human got, and one who had finished keeps the race and its times.
+  abandon(beacon) {
+    if (this.logged) return;
+    this.logged = true;
+    submitRecords(this.race, this.humans, null, { times: false, beacon });
+  }
+  pagehide() { this.abandon(true); }
 
   startSound() {
     const vol = this.solo ? 1 : 0.65;
@@ -779,6 +789,7 @@ class RaceScreen {
     }
     this.step(dt);
     if (this.race.state === 'over') {
+      this.logged = true;          // the results screen sends it
       Game.go(new ResultsScreen(this.champ, this.race, this.humans));
     }
   }
@@ -807,6 +818,7 @@ class RaceScreen {
     Sfx.select();
     if (this.retrySel === 1) { this.gaveUp = true; return; }
     // A good lap before the clock ran out still counts for the records.
+    this.logged = true;
     submitRecords(this.race, this.humans);
     Game.go(new StageScreen(this.champ, this.race.stage));
   }
@@ -822,6 +834,7 @@ class RaceScreen {
       Sfx.blip();
     } else if (m.fire) {
       Sfx.select();
+      this.abandon(false);
       Game.go(new TitleScreen());
     }
   }
@@ -864,14 +877,31 @@ class RaceScreen {
 }
 
 // ---- results ----------------------------------------------------------------------
-// Send each human's best lap (and race time, if they finished) to the records.
-function submitRecords(race, humans, done) {
+// What the race log keeps of a human's race (since 2.4.0): a race finished
+// (its place among the 20, its time) or one left unfinished after GO (the
+// seconds driven, the laps completed); null before GO.
+function raceLog(race, car, h, place) {
+  const season = race.season.id;
+  if (car.finished) return { race: { season, car: h.def.id, place, time: +car.finishTime.toFixed(2), touch: !!car.touch } };
+  const time = car.out ? car.outTime : race.time;
+  if (!(time > 0)) return null;
+  return { unfinished: { season, car: h.def.id, time: +time.toFixed(2), laps: Math.min(LAPS - 1, Math.floor(car.nextCp / 2)) } };
+}
+
+// Send each human's best lap (and race time, if they finished) to the records,
+// with how the race went for the race log. times: false (a race abandoned)
+// sends the times of those who finished only.
+function submitRecords(race, humans, done, { times = true, beacon = false } = {}) {
+  const rows = race.results();
   humans.forEach((h, i) => {
     const car = race.humans[i], season = race.season.id, entries = [], touch = !!car.touch;
     if (touch) h.touch = true;   // any stage driven by touch marks the championship total
-    if (isFinite(car.bestLap)) entries.push({ kind: 'lap', season, car: h.def.id, value: +car.bestLap.toFixed(2), touch });
-    if (car.finished) entries.push({ kind: 'race', season, car: h.def.id, value: +car.finishTime.toFixed(2), touch });
-    Records.submit(h, entries, done && (res => done(h, res)));
+    if (times || car.finished) {
+      if (isFinite(car.bestLap)) entries.push({ kind: 'lap', season, car: h.def.id, value: +car.bestLap.toFixed(2), touch });
+      if (car.finished) entries.push({ kind: 'race', season, car: h.def.id, value: +car.finishTime.toFixed(2), touch });
+    }
+    const row = rows.find(r => r.car === car);
+    Records.submit(h, entries, done && (res => done(h, res)), raceLog(race, car, h, row && row.pos), beacon);
   });
 }
 

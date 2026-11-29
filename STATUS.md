@@ -5,7 +5,7 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.3.0 |
+| Version | v2.4.0 |
 | Build | n/a |
 | Tests | none |
 | Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.3.0 on 2026-11-29; records API since 2026-10-19) |
@@ -59,3 +59,13 @@ retired UUIDs refused, panel merges keeping the better time per table, renames b
 link-code join across both games, the Profile page, Telegram /me and /records (mock bot), and
 every MCP tool for this game. The live database was backed up first to
 `api/data/backups/records-2026-11-29-pre-v2.3.0.sqlite` and Filen (`drive-challenge/backups/`).
+
+2.4.0 adds the race log (`races`, `unfinished`, `times`; step 2 of the Profile page): race
+counts, laps, driving time and last races on the Profile page, the Monday summary, Telegram
+record-taken messages, activity, the week and the year-end Wrapped. Tested on a local copy of
+this game and the panel (PHP 8.3 Docker, a copy of the live database migrated in place, a
+mock Telegram): 43 API cases (logging, validation, retired UUIDs, notices in time and points,
+profile, weekly, week, activity, year, merge), the Monday summary and the Wrapped's bot lines,
+every MCP tool, the Profile page and the Wrapped's slides in headless Chrome, and the game
+itself sending a finished race, a quit, an out-of-time retry, a closed tab (beacon) and a quit
+on the grid (nothing).

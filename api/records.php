@@ -10,12 +10,20 @@
 //           server keeps and when it was chosen, ms; the game takes it when it's
 //           newer than its own) and, for a UUID the Profile page merged into
 //           another, `id`: the player it is now, which the game switches to.
-//   POST  → {version, uuid, name, named?, entries: [{kind, season, car, value, touch?}]}
+//   POST  → {version, uuid, name, named?, entries: [{kind, season, car, value, touch?}],
+//           race?: {season, car, place, time, touch?}, unfinished?: {season, car, time, laps}}
 //           records each entry that beats the player's own best (touch: driven
-//           on a touch screen, marked in the tables) and answers
-//           {results: [{kind, season, rank, improved}]}; rank is the place in
-//           the top 10, or null. named: when the name was chosen (ms); the
-//           newest choice wins. A retired UUID (below) gets 409 {error: 'retired'}.
+//           on a touch screen, marked in the tables), logs every entry (the
+//           times table) and answers {results: [{kind, season, rank, improved}]};
+//           rank is the place in the top 10, or null. named: when the name was
+//           chosen (ms); the newest choice wins. A retired UUID (below) gets 409
+//           {error: 'retired'}. Since 2.4.0 the race log: race, a race the
+//           player finished (place 1..20), or unfinished, one left after GO
+//           (out of time, quit, retried, the tab closed: the seconds driven and
+//           the laps completed); not both. Entries may be empty with either.
+//           With no entries, an unfinished race has its own rate limit
+//           (UNFINISHED_LIMIT) and takes no name. A record taken from another
+//           player is told to the Profile page (notify_panel()) after the answer.
 //   POST  → {op: 'adopt', from, to, name?, named?} (since 2.3.0): the game's own player 1 from
 //           before the site's player (iso3200.player) moves onto it, or onto a
 //           new UUID where the browser has none: everything of `from` goes to
@@ -105,10 +113,13 @@ try {
 
     $uuid = is_array($in) ? ($in['uuid'] ?? '') : '';
     $name = clean_name(is_array($in) && is_string($in['name'] ?? null) ? $in['name'] : '');
-    $entries = is_array($in) ? ($in['entries'] ?? null) : null;
+    $entries = is_array($in) ? ($in['entries'] ?? []) : null;
+    $race = is_array($in) && is_array($in['race'] ?? null) ? $in['race'] : null;
+    $unfinished = is_array($in) && is_array($in['unfinished'] ?? null) ? $in['unfinished'] : null;
     if (!valid_uuid($uuid)
         || $name === '' || in_array($name, AI_DRIVERS, true)
-        || !is_array($entries) || count($entries) < 1 || count($entries) > 3) {
+        || !is_array($entries) || count($entries) > 3 || ($race !== null && $unfinished !== null)
+        || (count($entries) < 1 && $race === null && $unfinished === null)) {
         json_out(400, ['error' => 'bad request']);
         exit;
     }
@@ -123,6 +134,17 @@ try {
         exit;
     }
     $uuid = resolve_player($db, $uuid);
+    // A race left unfinished, on its own: counted apart, and nothing else.
+    if (!$entries && $unfinished !== null) {
+        if (!rate_ok($db, address_hash() . ':u', $now, UNFINISHED_LIMIT)) {
+            json_out(429, ['error' => 'too many submissions, try again later']);
+            exit;
+        }
+        $kept = unfinished_problem($unfinished) === null;
+        if ($kept) add_unfinished($db, $uuid, $unfinished, $stamp);
+        json_out(200, ['results' => [], 'kept' => $kept]);
+        exit;
+    }
     if (!rate_ok($db, address_hash(), $now)) {
         json_out(429, ['error' => 'too many submissions, try again later']);
         exit;
@@ -133,6 +155,7 @@ try {
     take_name($db, $uuid, $name, $in['named'] ?? null, $stamp);
 
     $results = [];
+    $taken = [];   // records taken from others, for the Profile page's Telegram messages
     foreach ($entries as $e) {
         if (!is_array($e) || entry_problem($e) !== null) {
             $results[] = ['kind' => $e['kind'] ?? null, 'season' => $e['season'] ?? '', 'rank' => null, 'improved' => false, 'rejected' => true];
@@ -141,6 +164,8 @@ try {
         $kind = $e['kind'];
         $season = $e['season'] ?? '';
         $cmp = $kind === 'champ' ? '>' : '<';
+        // Who led this table before: told if this takes it from them.
+        $lead = top($db, $kind, $season, 1)[0] ?? null;
         $old = $db->prepare('SELECT value FROM records WHERE version = ? AND kind = ? AND season = ? AND uuid = ?');
         $old->execute([RECORDS_VERSION, $kind, $season, $uuid]);
         $prev = $old->fetchColumn();
@@ -155,10 +180,28 @@ try {
         foreach (top($db, $kind, $season) as $i => $row) {
             if ($row['uuid'] === $uuid) $rank = $i + 1;
         }
+        // Every time goes in the log.
+        $db->prepare('INSERT INTO times (version, kind, season, uuid, value, touch, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([RECORDS_VERSION, $kind, $season, $uuid, $e['value'], ($e['touch'] ?? false) === true ? 1 : 0, $stamp]);
+        if ($improved && $rank === 1 && $lead && $lead['uuid'] !== $uuid) {
+            $taken[] = ['type' => 'record', 'uuid' => $lead['uuid'], 'value' => (float)$e['value'], 'old' => (float)$lead['value']]
+                + array_diff_key(record_line($kind, $season, $lead), ['name' => 1, 'value' => 1]);
+        }
         $results[] = ['kind' => $kind, 'season' => $season, 'rank' => $rank, 'improved' => $improved];
     }
+    if ($race !== null && race_problem($race) === null) add_race($db, $uuid, $race, $stamp);
+    if ($unfinished !== null && unfinished_problem($unfinished) === null) add_unfinished($db, $uuid, $unfinished, $stamp);
     $db->commit();
     json_out(200, ['results' => $results]);
+    // Then tell the Profile page whose records were taken, by whom (the name
+    // this player has now), after the answer where the host allows.
+    if ($taken) {
+        finish_response();
+        $q = $db->prepare('SELECT name FROM players WHERE uuid = ?');
+        $q->execute([$uuid]);
+        $by = (string)$q->fetchColumn();
+        notify_panel(array_map(fn($t) => $t + ['by' => $by], $taken));
+    }
 } catch (Throwable $err) {
     error_log('drive-challenge records: ' . $err->getMessage());
     json_out(500, ['error' => 'records unavailable']);

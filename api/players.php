@@ -5,32 +5,48 @@
 // here. Only the panel's server calls it, with the shared key in an
 // X-Players-Key header (`players_secret` in data/config.php; without it this
 // is switched off). The contract is the one Super On-and-Off Road answers;
-// this game keeps personal bests only (no race history yet), so it answers
-// what it can and says 501 to the rest.
+// this game has no achievements, so `feats` says 501. The race log (races,
+// laps, driving time, last races, the week, activity, the year) starts with
+// 2.4.0; before it there are the personal bests only.
 //
-//   POST {op: 'profile', uuid}             → {profile: {...} | null} (player_profile() in
-//                                             lib.php: each season's best lap and race and
-//                                             the best championship total, with places;
-//                                             null: no records here; a merged player's old
-//                                             UUID answers as the player it is now, with `id`)
+//   POST {op: 'profile', uuid, recent?}    → {profile: {...} | null} (player_profile() in
+//                                             lib.php: totals, each season's races and best
+//                                             lap and race, the best championship total,
+//                                             the last `recent` (≤ 50, 10) races; null: never
+//                                             raced here; a merged player's old UUID answers
+//                                             as the player it is now, with `id`)
 //   POST {op: 'merge', from, to}           → {merged: true}: the better best per table
 //                                             moves onto `to` (merge_player(); safe to repeat)
 //   POST {op: 'rename', uuid, name, named, dry?} → {name}: the name kept (take_name(): a
 //                                             newer choice wins) or 400 {error: 'taken' |
 //                                             'empty'}; dry: only say whether it can be used
-//   POST {op: 'year', uuid, year}          → {year: null}: no race history, so no Wrapped yet
-//   POST {op: 'tracks'}                    → {tracks, boards, units}: the four seasons, and the
-//                                             boards (lap, race, champ)
+//   POST {op: 'year', uuid, year, now?}    → {year: {...} | null}: the player's year in review
+//                                             (player_year() in wrapped.php), for the Wrapped;
+//                                             null: no race or time that year
+//   POST {op: 'weekly', uuids, now?}       → last week's (LOCAL_TZ, Monday to Monday, before the
+//                                             one holding `now`): {week, records, drivers: [],
+//                                             players: {uuid: {name, races, wins, bests, held,
+//                                             laps, driven}}} (weekly() in lib.php)
+//   POST {op: 'week', weeks_ago?}          → {week, so_far, records, drivers: []}: this week so
+//                                             far (0) or last week (1): records set then that
+//                                             still stand
+//   POST {op: 'activity', track?, since?, now?} → drivers, races, races left unfinished, laps,
+//                                             hours: today, this week, the last 7 days, since a
+//                                             day and in all (activity() in lib.php)
+//   POST {op: 'tracks'}                    → {tracks, boards, units, activity}: the four seasons,
+//                                             the boards (lap, race, champ), and how far back
+//                                             the play is counted, the last 7 days and in all
 //   POST {op: 'board', track, board, limit?, uuid?} → {track, board, drivers, rows}: a table
 //                                             (lap | race | champ, whose track is ignored) as
 //                                             the game shows it, top `limit` (≤ 50, 10)
 //   POST {op: 'records', uuid?}            → {records: [{track, lap, race}], championship}
-//   POST {op: 'feats' | 'week' | 'activity' | 'weekly'} → 501 {error: 'not kept'}
+//   POST {op: 'feats'}                     → 501 {error: 'not kept'}: no achievements
 //
 // Public things only: never UUIDs (other than the player's own merged id).
 // ---------------------------------------------------------------------------
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
+require __DIR__ . '/wrapped.php';
 
 try {
     $key = config()['players_secret'] ?? '';
@@ -55,7 +71,7 @@ try {
 
     if ($op === 'profile' && valid_uuid($in['uuid'] ?? null)) {
         $uuid = $who($in['uuid']);
-        $profile = $uuid ? player_profile($db, $uuid) : null;
+        $profile = $uuid ? player_profile($db, $uuid, is_int($in['recent'] ?? null) ? $in['recent'] : 10) : null;
         if ($profile !== null && $uuid !== $in['uuid']) $profile['id'] = $uuid;
         json_out(200, ['profile' => $profile]);
     } elseif ($op === 'merge' && valid_uuid($in['from'] ?? null) && valid_uuid($in['to'] ?? null)) {
@@ -75,8 +91,26 @@ try {
         $q = $db->prepare('SELECT name FROM players WHERE uuid = ?');
         $q->execute([$uuid]);
         json_out(200, ['name' => $q->fetchColumn() ?: $name]);
-    } elseif ($op === 'year') {
-        json_out(200, ['year' => null]);
+    } elseif ($op === 'year' && valid_uuid($in['uuid'] ?? null) && is_int($in['year'] ?? null) && $in['year'] >= 2026 && $in['year'] <= 2100) {
+        $uuid = $who($in['uuid']);
+        json_out(200, ['year' => $uuid ? player_year($db, $uuid, $in['year'], is_int($in['now'] ?? null) ? $in['now'] : time()) : null]);
+    } elseif ($op === 'weekly' && is_array($in['uuids'] ?? null) && count($in['uuids']) <= 1000) {
+        $now = is_int($in['now'] ?? null) ? $in['now'] : time();
+        json_out(200, weekly($db, $now, array_values(array_filter($in['uuids'], fn($u) => is_string($u) && !retired($db, $u)))));
+    } elseif ($op === 'week') {
+        // This week so far (0), or last week (1): weekly() tells of the week before its `now`.
+        $ago = ($in['weeks_ago'] ?? 0) === 1 ? 1 : 0;
+        $w = weekly($db, time() + (1 - $ago) * 7 * 86400, []);
+        json_out(200, ['week' => $w['week'], 'so_far' => $ago === 0, 'records' => $w['records'], 'drivers' => []]);
+    } elseif ($op === 'activity') {
+        $season = $in['track'] ?? null;
+        $since = $in['since'] ?? null;
+        $day = is_string($since) && preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $since, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+        if (($season !== null && (!is_string($season) || !in_array($season, SEASONS, true))) || ($since !== null && !$day)) {
+            json_out(400, ['error' => 'bad request']);
+            exit;
+        }
+        json_out(200, activity($db, is_int($in['now'] ?? null) ? $in['now'] : time(), $season, $since));
     } elseif ($op === 'tracks') {
         $tracks = [];
         foreach (SEASONS as $i => $s) {
@@ -85,13 +119,16 @@ try {
             $tracks[] = ['id' => $s, 'name' => SEASON_NAMES[$s], 'stage' => $i + 1, 'about' => SEASON_ABOUT[$s], 'laps' => 3,
                 'drivers' => (int)$q->fetchColumn()];
         }
+        $a = activity($db, time());
         json_out(200, ['tracks' => $tracks,
             'boards' => array_map(fn($k, $n) => ['id' => $k, 'name' => $n], array_keys(BOARD_KINDS), BOARD_KINDS)
                 + [2 => ['id' => 'champ', 'name' => 'Championship points']],
             'cars' => array_values(CAR_NAMES),
             'units' => 'A four-stage championship, one stage per season, raced in this order; 3 laps each against 19 computer drivers. '
                 . 'Each season has two tables, lap (best lap) and race (whole race), and there is one table of championship totals in points '
-                . '(board champ, higher is better). The game keeps personal bests only, no race history.']);
+                . '(board champ, higher is better). Places in a race are out of 20; the first 10 go on to the next stage. '
+                . 'No achievements. Races are counted since ' . ($a['counting_since']['races'] ?? 'the next one') . '.',
+            'activity' => ['counting_since' => $a['counting_since'], 'last_7_days' => $a['periods']['last_7_days'], 'total' => $a['periods']['total']]]);
     } elseif ($op === 'board') {
         $kind = $in['board'] ?? null;
         $season = $in['track'] ?? null;
@@ -110,7 +147,7 @@ try {
             $out[] = $row;
         }
         json_out(200, ['records' => $out, 'championship' => public_board($db, 'champ', '', 1, $me)['rows'][0] ?? null]);
-    } elseif (in_array($op, ['feats', 'week', 'activity', 'weekly'], true)) {
+    } elseif ($op === 'feats') {
         json_out(501, ['error' => 'not kept']);
     } else {
         json_out(400, ['error' => 'bad request']);

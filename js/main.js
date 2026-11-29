@@ -20,6 +20,8 @@
   }
   addEventListener('resize', fit);
   fit();
+  // A race left by closing the tab still reaches the race log.
+  addEventListener('pagehide', () => { if (Game.screen && Game.screen.pagehide) Game.screen.pagehide(); });
 
   const STEP = 1 / 60;
   let last = 0, acc = 0, toast = null;

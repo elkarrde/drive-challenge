@@ -17,6 +17,6 @@
 - [x] Phones: SOUND and MUSIC buttons on the title (as in Super Road Race)
 - [ ] Music and sound levels during a race on a phone (no way yet, in either game)
 - [x] The site's Profile page: player 1 is the site's player, `api/players.php` (2.3.0)
-- [ ] Profile page, step 2: a race log on the server (races, wins, laps, driving time, last
-      races, weekly summary, the Wrapped, activity, Telegram record notices)
+- [x] Profile page, step 2: a race log on the server (races, wins, laps, driving time, last
+      races, weekly summary, the Wrapped, activity, Telegram record notices) (2.4.0)
 - [x] Add a LICENSE (MIT)

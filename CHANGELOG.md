@@ -4,6 +4,21 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.4.0 — 2026-11-29
+
+- The server keeps a log of the races: each race a player finishes (its season, car, place
+  and time), and each race left after GO (out of time, quit, retried, or the tab closed),
+  with the seconds driven and the laps completed. Every time sent is logged too, not only
+  each player's best.
+- On the Profile page: races, wins, podiums, laps and driving time, per season and in all,
+  and the last races (with the car and the place out of 20). The Telegram bot's Monday
+  summary now has Drive Challenge's week (new records, your races, wins and personal bests),
+  a record or the championship total taken from you is told on Telegram, the year-end
+  Wrapped includes the game, and the AI apps (MCP) can read races, activity and the week.
+- Races are counted from this version on; best times go back further. No achievements.
+- The admin's deletes take the times out of the log too.
+- Records are kept.
+
 ## 2.3.0 — 2026-11-29
 
 - The game joins the site's Profile page (https://iso3200.net/players/), beside Super

@@ -50,7 +50,10 @@ shared with Super On-and-Off Road): one name across the games, best times and pl
 season and the championship there, devices linked into one profile, and the Telegram bot
 and AI apps (MCP) can read them. The first time a browser runs 2.3.0, player 1's records
 move onto the site's player (or a new one) and the old UUID retires. Player 2 stays the
-game's own.
+game's own. Since 2.4.0 the server also logs the races (finished, or left after GO: the time
+driven and laps completed) and every time sent, so the Profile page shows race counts, laps,
+driving time and the last races, and the game is in its Monday summary, record-taken
+messages and year-end Wrapped.
 
 The endpoint needs PHP 8 with `pdo_sqlite`. It stores everything in `api/data/records.sqlite`,
 which `api/data/.htaccess` keeps off the web. Impossible results (faster than the cars can
@@ -60,10 +63,12 @@ times an hour. Bad entries can be removed at `api/admin.php`, whose password has
 
 ```php
 <?php return ['admin_hash' => '<password_hash() output>', 'salt' => '<random string>',
-    'players_secret' => '<random string, the same as this game\'s key in the Profile page\'s config>'];
+    'players_secret' => '<random string, the same as this game\'s key in the Profile page\'s config>',
+    'players_notify' => 'https://iso3200.net/players/api/notify.php'];
 ```
 
-Without `players_secret`, `api/players.php` (the Profile page's side) is switched off.
+Without `players_secret`, `api/players.php` (the Profile page's side) is switched off; without
+`players_notify`, nobody hears on Telegram that their record was taken.
 
 Run as a static site (or from `file://`), the game works without records.
 
