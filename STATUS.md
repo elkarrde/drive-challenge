@@ -5,10 +5,10 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.6.0 |
+| Version | v2.7.0 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.6.0 on 2026-12-01; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.7.0 on 2026-12-01; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -105,3 +105,10 @@ light for manual gears (90% of the revs, red at 97%), the moon setting at Summer
 power in HP for every car. Live database backed up first
 (`api/data/backups/records-2026-12-01-pre-v2.6.0.sqlite` and Filen); the `mode` migration
 dry-run on it was clean. Needs a hand play-test (a single race, the shift light).
+
+2.7.0 adds the Peugeot 106 Rallye (single races and two players, like the Scoupe) and gives
+half a single race's computer drivers the small cars. Balance on autopilot: alone at 85% the
+106 reaches every checkpoint with 7–11 s to spare (the Scoupe 6.5–10.4 s), about even with
+the Scoupe over a race; in a single race the small cars finish 11th–13th at 85% (8th–11th at
+100%), the Lotus 2nd–4th. Checked in headless Chrome: the sprite (poses, brake lights,
+paints), the car select, and the rosters (the championship's unchanged). Live database backed up first (`api/data/backups/records-2026-12-01-pre-v2.7.0.sqlite` and Filen). Needs a hand play-test.

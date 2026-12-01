@@ -8,8 +8,10 @@
 - [x] Two players race head to head, one season of their choice, no computer cars (2.5.0)
 - [x] A single race for one player (2.6.0): SEASON / RACE on the title menu, any car you
       have (the Scoupe too), the same records as the championship stage
+- [x] The Peugeot 106 Rallye (2.7.0), the second small car; half a single race's field
+      drives the small cars
 - [ ] Time Attack (a third 1 PLAYER mode; the Scoupe is meant for it too)
-- [ ] Hand play-test the new cars, and the Scoupe in a single race and a two-player race
+- [ ] Hand play-test the new cars, and the Scoupe and the 106 in a single race and a two-player race
 - [x] Chiptune music per season (M steps the music level, N the sound)
 - [x] Rename players (profile UUID + name in `localStorage`; AI and duplicate names blocked)
 - [x] Online records: fastest laps, race times, championship totals (`api/`, SQLite on the server)

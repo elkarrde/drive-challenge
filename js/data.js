@@ -6,7 +6,7 @@
 //   minor – new features
 //   build – fixes and balance tweaks
 // Bump it with every deploy, tag the commit vX.Y.Z and add a CHANGELOG.md entry.
-const VERSION = '2.6.0';
+const VERSION = '2.7.0';
 
 // ---------------------------------------------------------------------------
 // World / projection constants
@@ -54,8 +54,8 @@ const SURFACES = {
 //   accelWet  – acceleration on rain / snow
 // Since 2.5.0 four cars are won: `unlock` n opens with the player's nth
 // championship win (Unlocks in records.js), and `champ: false` keeps a car
-// out of the championship (the Scoupe: single races and two players only, and
-// the computer drivers never take it).
+// out of the championship (the Scoupe and the 106: single races and two
+// players only; the computer drivers take them in single races only).
 // ---------------------------------------------------------------------------
 const CARS = [
   {
@@ -195,6 +195,25 @@ const CARS = [
     redline: 6300,
     worldW: 660,
     engine: { low: 60, high: 265, sub: 0.2, turbo: 0.03, rough: 0.25 },
+    champ: false,
+  },
+  {
+    id: 'p106',
+    maker: 'PEUGEOT',
+    model: '106 RALLYE',
+    short: '106',
+    year: 1993,
+    spec: '1.3 L I4 · 101 HP · FWD',
+    // A touch slower than the Scoupe (219 km/h to its 226), but the best
+    // handling there is after the Evo, wet or dry (since 2.7.0).
+    stats: { speed: 0.5, corner: 4.5, cornerWet: 4.5, accelDry: 2.5, accelWet: 1.5 },
+    paint: '#f2f2ee',
+    altPaint: '#c8141e',
+    aiPaints: ['#f2f2ee', '#c8141e', '#1d1d22'],
+    ratios: [0.27, 0.46, 0.65, 0.83, 1.0],
+    redline: 7200,
+    worldW: 640,
+    engine: { low: 56, high: 240, sub: 0.2, turbo: 0, rough: 0.14 },
     champ: false,
   },
 ];

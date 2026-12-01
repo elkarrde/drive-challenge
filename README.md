@@ -85,13 +85,15 @@ Run as a static site (or from `file://`), the game works without records.
 | Porsche 968 Turbo S³ | 3½ | 4 | 4 | 4 | 3 |
 | Ferrari 348 tb⁴ | 4½ | 3½ | 3½ | 3½ | 2½ |
 | Hyundai Scoupe Turbo⁵ | 1 | 3½ | 4 | 2½ | 1 |
+| Peugeot 106 Rallye⁵ | ½ | 4½ | 4½ | 2½ | 1½ |
 
 ¹–⁴ Won: each championship you win unlocks the next one (in this order). The server counts
 the wins, so the cars follow you to every device you link on the Profile page; anyone with a
 championship total from before 2.5.0 starts with the A610. Locked cars show as silhouettes.
 Until then the computer drivers race them anyway.
-⁵ Single races and two players only: the slowest car there is, but nimble in the wet. Its
-lap and race times go on the records; it never enters the championship.
+⁵ Single races and two players only. The Scoupe is the slowest car there is, but nimble in
+the wet; the 106 is a touch slower still at the top, but handles better than anything bar
+the Evo. Their lap and race times go on the records; they never enter the championship.
 
 Cornering decides how much speed a car loses — and how far it drifts wide — whenever it
 isn't driving straight. Each car can run an automatic or a manual gearbox; manual shifts
@@ -122,9 +124,10 @@ points (15-12-10-8-6-5-4-3-2-1) and go through to the next stage.
 
 On the title screen, left and right turn 1 PLAYER from SEASON (the championship) to RACE. A
 single race is one race on the season of your choice (left and right on the stage card),
-the same as that season's championship stage: the same track, 19 computer cars, the start
-from the back, and the same records. There are no points. Race it again, or choose another
-season, as often as you like. Any car you have can race it, the Scoupe too.
+on that season's championship track, from the back of 20 cars, for the same records. Half
+the computer drivers race the small cars (the Scoupe and the 106), so a small car has
+company. There are no points. Race it again, or choose another season, as often as you
+like. Any car you have can race it, the Scoupe and the 106 too.
 
 ## Two players
 

@@ -4,6 +4,16 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.7.0 — 2026-12-01
+
+- A new car for single races and two players: the Peugeot 106 Rallye (1993, 1.3 L, 101 HP),
+  a touch slower than the Scoupe at the top but the best handling there is after the Evo,
+  wet or dry. Over a race the two are about even.
+- In a single race, half the computer drivers now race the small cars, the Scoupe and the
+  106, spread through the field. A small car has others of its kind to race; the
+  championship's field is as it was.
+- Records are kept.
+
 ## 2.6.0 — 2026-12-01
 
 - A single race for one player: on the title screen, left and right turn 1 PLAYER from

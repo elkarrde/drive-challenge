@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       --accent: #ffd21f; --accent-ink: #12162a; --link: #0a7ea6; --good: #1f8a4c; --bad: #c62a2a;
       --autumn: #c2651f; --winter: #2b86c4; --spring: #2f9a5a; --summer: #d23f7a; --champ: #b88a00; --players: #0a8fb8;
       --lotus: #c8102e; --evo: #f0f0ea; --viper: #14704a; --alpine: #1d4fa8; --zx: #b4b9c2; --porsche: #f0c419;
-      --ferrari: #d0181c; --scoupe: #2450a8;
+      --ferrari: #d0181c; --scoupe: #2450a8; --p106: #e8e8e2;
       --pixel: "Press Start 2P", "Courier New", monospace;
       --body: system-ui, "Segoe UI", Roboto, sans-serif;
     }
@@ -186,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       . '<button name="action" value="' . $h($action) . '"' . ($class ? ' class="' . $h($class) . '"' : '') . '>' . $h($label) . '</button></form>';
   $time = fn($v) => ($v >= 60 ? intdiv((int)$v, 60) . ':' . str_pad(number_format(fmod((float)$v, 60), 2), 5, '0', STR_PAD_LEFT) : number_format((float)$v, 2));
   $short = ['lotus' => 'Lotus', 'evo' => 'Evo', 'viper' => 'Viper', 'alpine' => 'A610', 'zx' => '300ZX', 'porsche' => '968',
-      'ferrari' => '348', 'scoupe' => 'Scoupe'];
+      'ferrari' => '348', 'scoupe' => 'Scoupe', 'p106' => '106'];
   $car = fn($id) => '<span class="car" style="--c: var(--' . $h($id) . ')" title="' . $h(CAR_NAMES[$id] ?? $id) . '"><i></i>'
       . $h($short[$id] ?? $id) . '</span>';
   $season = fn($id) => '<span class="season" style="--c: var(--' . $h($id) . ')"><span class="dot"></span>' . $h(SEASON_NAMES[$id] ?? $id) . '</span>';

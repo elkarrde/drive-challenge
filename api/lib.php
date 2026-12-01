@@ -20,11 +20,11 @@ const SEASON_ABOUT = [
 ];
 const CAR_NAMES = ['lotus' => 'Lotus Esprit Turbo SE', 'evo' => 'Mitsubishi Lancer Evolution I', 'viper' => 'Dodge Viper RT/10',
     'alpine' => 'Renault Alpine A610 Turbo', 'zx' => 'Nissan 300ZX Twin Turbo', 'porsche' => 'Porsche 968 Turbo S',
-    'ferrari' => 'Ferrari 348 tb', 'scoupe' => 'Hyundai Scoupe Turbo'];
+    'ferrari' => 'Ferrari 348 tb', 'scoupe' => 'Hyundai Scoupe Turbo', 'p106' => 'Peugeot 106 Rallye'];
 const BOARD_KINDS = ['lap' => 'Best lap', 'race' => 'Race'];
-const CARS = ['lotus', 'evo', 'viper', 'alpine', 'zx', 'porsche', 'ferrari', 'scoupe'];
-// The cars of the championship (and so of its totals): all but the Scoupe,
-// which races two players and single races only (since 2.5.0; `champ: false`
+const CARS = ['lotus', 'evo', 'viper', 'alpine', 'zx', 'porsche', 'ferrari', 'scoupe', 'p106'];
+// The cars of the championship (and so of its totals): all but the Scoupe
+// and the 106 (since 2.7.0), which race two players and single races only (since 2.5.0; `champ: false`
 // in js/data.js). Lap and race times take every car (single races, 2.6.0).
 const CHAMP_CARS = ['lotus', 'evo', 'viper', 'alpine', 'zx', 'porsche', 'ferrari'];
 // Where a time came from (since 2.6.0): the championship (`season`) or a

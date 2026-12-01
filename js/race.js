@@ -18,10 +18,14 @@ const RACE = {
 };
 
 // Computer drivers for a whole championship: fixed car and base skill. They
-// drive every championship car, the ones still to be won too.
-function makeRoster(rng) {
-  const cars = CARS.filter(c => c.champ !== false), order = [];
-  for (let i = 0; i < AI_DRIVERS.length; i++) order.push(cars[i % cars.length]);
+// drive every championship car, the ones still to be won too. small (a single
+// race, since 2.7.0): every other driver, half the field from the quickest
+// down, takes a small car instead (the Scoupe and the 106, in turn).
+function makeRoster(rng, small) {
+  const cars = CARS.filter(c => c.champ !== false), minis = CARS.filter(c => c.champ === false), order = [];
+  for (let i = 0, k = 0, m = 0; i < AI_DRIVERS.length; i++) {
+    order.push(small && i % 2 === 0 ? minis[m++ % minis.length] : cars[k++ % cars.length]);
+  }
   return AI_DRIVERS.map((name, i) => {
     const def = order[i];
     return {

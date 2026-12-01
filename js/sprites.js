@@ -315,6 +315,7 @@ const CAR_ART = {
   porsche: { px: [92, 52] },
   ferrari: { px: [96, 46] },
   scoupe: { px: [82, 54] },
+  p106: { px: [80, 54] },
 };
 
 // Rear light boxes [x, y, w, h] for a sprite of width w; also drawn on their
@@ -328,6 +329,7 @@ const CAR_LIGHTS = {
   porsche: w => [[8, 28, 22, 6], [w - 30, 28, 22, 6]],
   ferrari: w => [[8, 22, 26, 7], [w - 34, 22, 26, 7]],
   scoupe: w => [[4, 30, 21, 6], [w - 25, 30, 21, 6]],
+  p106: w => [[3, 27, 17, 7], [w - 20, 27, 17, 7]],
 };
 const OVAL_LIGHTS = { viper: true };
 
@@ -525,6 +527,40 @@ const CarPainters = {
     Px.rect(c, 2, 40, w - 4, 1, dark);
     Px.rect(c, 12, 45, 4, 3, PIPE);
     Px.rect(c, 17, 45, 4, 3, PIPE);
+  },
+  // 106 Rallye (phase 1): a small hatch with a big rear window, black
+  // mirrors, lamps in the corners (smoked low and inboard), the red, blue and
+  // yellow stripe by the badge, and a red line along a deep bumper.
+  p106(c, w, h, paint, pose, brake) {
+    const dark = U.shade(paint, -0.3), light = U.shade(paint, 0.3), p = pose * 3;
+    paintWheels(c, w, h, 12, 12, 5);
+    Px.rect(c, w / 2 + p * 0.6, 0, 1, 3, BLACK);                 // aerial
+    Px.trap(c, 3, 14 + p, w - 14 + p, 25, 5 + p * 0.4, w - 5 + p * 0.4, paint);   // the hatch
+    Px.trap(c, 5, 17 + p, w - 17 + p, 22, 9 + p * 0.4, w - 9 + p * 0.4, GLASS);
+    Px.rect(c, 20 + p, 6, w - 40, 1, '#5a7088');
+    Px.rect(c, 14 + p, 3, w - 28, 1, light);                    // roof lip
+    Px.rect(c, 2, 19, 5, 4, BLACK);                             // mirrors
+    Px.rect(c, w - 7, 19, 5, 4, BLACK);
+    Px.rect(c, 2, 24, w - 4, 14, paint);                        // body
+    Px.rect(c, 3, 24, w - 6, 1, light);
+    paintLights(c, CAR_LIGHTS.p106(w), brake);
+    Px.rect(c, 12, 31, 8, 3, '#4a3434');                        // smoked lower lamps
+    Px.rect(c, w - 20, 31, 8, 3, '#4a3434');
+    Px.rect(c, 14, 27, 6, 1, paint);                            // the lamps' slanted tops
+    Px.rect(c, w - 20, 27, 6, 1, paint);
+    Px.rect(c, 9, 25, 9, 1, '#9aa0a8');                         // PEUGEOT
+    Px.rect(c, w - 19, 25, 10, 1, '#c8141e');                   // 106 RALLYE
+    Px.rect(c, w - 30, 26, 4, 1, '#c8141e');                    // the stripe
+    Px.rect(c, w - 26, 26, 3, 1, '#1d3fa0');
+    Px.rect(c, w - 23, 26, 3, 1, '#e8c020');
+    Px.rect(c, w / 2 - 2, 29, 4, 2, '#2a2a2a');                 // lock
+    Px.rect(c, 2, 37, w - 4, 1, dark);
+    Px.rect(c, 2, 38, w - 4, 9, U.shade(paint, -0.06));         // bumper
+    Px.rect(c, 2, 39, w - 4, 1, '#c8141e');                     // red line
+    Px.rect(c, w / 2 - 11, 40, 22, 6, '#2a2a2a');
+    Px.rect(c, w / 2 - 10, 41, 20, 4, PLATE);
+    Px.rect(c, 2, 46, w - 4, 1, dark);
+    Px.rect(c, 13, 46, 4, 2, PIPE);
   },
 };
 

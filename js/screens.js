@@ -697,14 +697,15 @@ class Duel {
 }
 
 // ---- a single race (since 2.6.0) ------------------------------------------------
-// One player on a season of their choosing, against the field of that
-// season's championship stage (the same track, rivals and grid, so the same
-// records), with no points and any car they have, the Scoupe too. As many
+// One player on a season of their choosing, on that season's championship
+// track, from the back of the grid, for the same records; half the field in
+// small cars (since 2.7.0). No points, and any car they have, the Scoupe and
+// the 106 too. As many
 // rematches as they like, against the same drivers.
 class SingleRace {
   constructor(humans) {
     this.humans = humans.map(h => ({ ...h, points: 0, alive: true }));
-    this.roster = makeRoster(U.rng(Math.floor(Math.random() * 1e9)));
+    this.roster = makeRoster(U.rng(Math.floor(Math.random() * 1e9)), true);   // half the field in small cars
     this.single = true;
     this.mode = 'race';
     this.pick = true;

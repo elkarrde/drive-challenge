@@ -67,10 +67,11 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
   Change handling by changing `Physics.derive`, not by special-casing car ids. Each car has a
   painter in `CarPainters` (`js/sprites.js`) with its size in `CAR_ART` and its lamps in
   `CAR_LIGHTS`, and is named in `CARS`/`CAR_NAMES` in `api/lib.php` (`CHAMP_CARS`: all but
-  the Scoupe, for championships and their totals; lap and race times take any car). Since 2.5.0 four cars are won: `unlock` n opens with player 1's nth
+  the Scoupe and the 106, for championships and their totals; lap and race times take any car). Since 2.5.0 four cars are won: `unlock` n opens with player 1's nth
   one-player championship win (`Unlocks` in `js/records.js`, counted by the server:
-  `championships` and `head_start`, `wins()`, `me.wins`), and `champ: false` (the Scoupe)
-  means single races and two players only; the computer drivers take every championship car, won or not.
+  `championships` and `head_start`, `wins()`, `me.wins`), and `champ: false` (the Scoupe,
+  the 106) means single races and two players only; the computer drivers take every championship car, won or not,
+  and in a single race every other one of them a `champ: false` car (`makeRoster(rng, true)`).
 - One player has modes (`SOLO_MODES`, `Game.soloMode`; left/right on 1 PLAYER): SEASON, the
   championship, and RACE (since 2.6.0), a single race (`SingleRace` in `js/screens.js`): one
   season of their choice against the championship stage's field, the same records, no
@@ -113,8 +114,10 @@ the quick sanity check after any physics or timing change: the Lotus should qual
 every stage, the Evo should struggle on dry stages and the Viper on wet ones, and nobody
 should run out of time. The won cars (2.5.0) all qualify everywhere at 85%: the A610 about
 the Lotus, the 300ZX a little behind, the 968 best on snow, the 348 the strongest. The
-Scoupe isn't in the championship; alone at 85% it should reach every checkpoint with a
-few seconds to spare (5–10 s in 2.5.0). Time allowances come from `RACE.PACE_KMH` × `surface.pace`.
+Scoupe and the 106 (2.7.0) aren't in the championship; alone at 85% each should reach every
+checkpoint with a few seconds to spare (6.5–11 s in 2.7.0), and they're about even over a
+race. In a single race (half the field small cars) the Lotus at 85% makes the podium, and
+the small cars finish 11th–13th (8th–11th at 100%). Time allowances come from `RACE.PACE_KMH` × `surface.pace`.
 
 ## Versions
 
