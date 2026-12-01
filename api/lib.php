@@ -23,9 +23,14 @@ const CAR_NAMES = ['lotus' => 'Lotus Esprit Turbo SE', 'evo' => 'Mitsubishi Lanc
     'ferrari' => 'Ferrari 348 tb', 'scoupe' => 'Hyundai Scoupe Turbo'];
 const BOARD_KINDS = ['lap' => 'Best lap', 'race' => 'Race'];
 const CARS = ['lotus', 'evo', 'viper', 'alpine', 'zx', 'porsche', 'ferrari', 'scoupe'];
-// The cars of the championship (and so of the records): all but the Scoupe,
-// which is for two players only (since 2.5.0; `champ: false` in js/data.js).
+// The cars of the championship (and so of its totals): all but the Scoupe,
+// which races two players and single races only (since 2.5.0; `champ: false`
+// in js/data.js). Lap and race times take every car (single races, 2.6.0).
 const CHAMP_CARS = ['lotus', 'evo', 'viper', 'alpine', 'zx', 'porsche', 'ferrari'];
+// Where a time came from (since 2.6.0): the championship (`season`) or a
+// single race (`race`); Time Attack is to be a third. Kept with every time,
+// best and race in the log, and never shown apart: the tables mix them.
+const MODES = ['season', 'race'];
 const TOP = 10;
 const MAX_POINTS = 60;            // four stages × 15
 const NAME_MAX = 12;
@@ -176,6 +181,12 @@ function db(): PDO
     if ($fresh) {
         $db->exec("INSERT OR IGNORE INTO head_start (uuid, created) SELECT uuid, MIN(created) FROM times WHERE kind = 'champ' GROUP BY uuid");
     }
+    // Since 2.6.0 each time, best and race says where it came from (MODES);
+    // everything before was the championship.
+    foreach (['records', 'times', 'races', 'unfinished'] as $t) {
+        $cols = array_column($db->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+        if (!in_array('mode', $cols, true)) $db->exec("ALTER TABLE $t ADD COLUMN mode TEXT NOT NULL DEFAULT 'season'");
+    }
     return $db;
 }
 
@@ -216,14 +227,17 @@ function clean_name(string $name): string
     return substr(trim(preg_replace('/ +/', ' ', $up)), 0, NAME_MAX);
 }
 
-// Why an entry can't be recorded, or null when it can.
-function entry_problem(array $e): ?string
+// Why an entry can't be recorded, or null when it can. mode: where it came
+// from (MODES); the championship takes its cars only, and its totals come
+// from nowhere else.
+function entry_problem(array $e, string $mode = 'season'): ?string
 {
     $kind = $e['kind'] ?? null;
     $season = $e['season'] ?? '';
     $car = $e['car'] ?? null;
     $value = $e['value'] ?? null;
-    if (!in_array($car, CHAMP_CARS, true)) return 'unknown car';
+    if (!in_array($car, $mode === 'season' ? CHAMP_CARS : CARS, true)) return 'unknown car';
+    if ($kind === 'champ' && $mode !== 'season') return 'not a championship';
     if (!is_int($value) && !is_float($value)) return 'bad value';
     if ($kind === 'champ') {
         if ($season !== '') return 'bad season';
@@ -319,10 +333,10 @@ function merge_player(PDO $db, string $from, string $to, string $kind, string $s
         // Personal bests: $from's where it's better (or $to has none), then drop $from's.
         foreach (['ASC' => '<', 'DESC' => '>'] as $order => $cmp) {
             $kinds = $order === 'ASC' ? "('lap', 'race')" : "('champ')";
-            $db->prepare("INSERT INTO records (version, kind, season, uuid, car, value, created, touch)
-                SELECT version, kind, season, ?, car, value, created, touch FROM records f WHERE f.uuid = ? AND f.kind IN $kinds
+            $db->prepare("INSERT INTO records (version, kind, season, uuid, car, value, created, touch, mode)
+                SELECT version, kind, season, ?, car, value, created, touch, mode FROM records f WHERE f.uuid = ? AND f.kind IN $kinds
                 ON CONFLICT (version, kind, season, uuid) DO UPDATE SET car = excluded.car, value = excluded.value,
-                    created = excluded.created, touch = excluded.touch
+                    created = excluded.created, touch = excluded.touch, mode = excluded.mode
                 WHERE excluded.value $cmp records.value")->execute([$to, $from]);
         }
         $db->prepare('DELETE FROM records WHERE uuid = ?')->execute([$from]);
@@ -460,13 +474,13 @@ function week_of(int $ts): array
 }
 
 // Why a finished race can't be logged, or null when it can.
-function race_problem($r): ?string
+function race_problem($r, string $mode = 'season'): ?string
 {
     if (!is_array($r)) return 'not a race';
     $season = $r['season'] ?? null;
     $time = $r['time'] ?? null;
     if (!is_string($season) || !in_array($season, SEASONS, true)) return 'unknown season';
-    if (!in_array($r['car'] ?? null, CHAMP_CARS, true)) return 'unknown car';
+    if (!in_array($r['car'] ?? null, $mode === 'season' ? CHAMP_CARS : CARS, true)) return 'unknown car';
     if (!is_int($time) && !is_float($time)) return 'bad time';
     if ($time < MIN_RACE[$season] || $time > MAX_TIME) return 'impossible time';
     if (!is_int($r['place'] ?? null) || $r['place'] < 1 || $r['place'] > FIELD_SIZE) return 'bad place';
@@ -475,30 +489,30 @@ function race_problem($r): ?string
 
 // Why a race left unfinished can't be logged, or null when it can: fewer
 // laps than a race has, and none quicker than MIN_LAP.
-function unfinished_problem($u): ?string
+function unfinished_problem($u, string $mode = 'season'): ?string
 {
     if (!is_array($u)) return 'not a race';
     $season = $u['season'] ?? null;
     $time = $u['time'] ?? null;
     $laps = $u['laps'] ?? null;
     if (!is_string($season) || !in_array($season, SEASONS, true)) return 'unknown season';
-    if (!in_array($u['car'] ?? null, CHAMP_CARS, true)) return 'unknown car';
+    if (!in_array($u['car'] ?? null, $mode === 'season' ? CHAMP_CARS : CARS, true)) return 'unknown car';
     if ((!is_int($time) && !is_float($time)) || $time <= 0 || $time > MAX_TIME) return 'bad time';
     if (!is_int($laps) || $laps < 0 || $laps >= LAPS) return 'bad laps';
     if ($time < $laps * MIN_LAP[$season]) return 'impossible time';
     return null;
 }
 
-function add_race(PDO $db, string $uuid, array $r, string $stamp): void
+function add_race(PDO $db, string $uuid, array $r, string $stamp, string $mode = 'season'): void
 {
-    $db->prepare('INSERT INTO races (uuid, season, car, place, time, laps, touch, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$uuid, $r['season'], $r['car'], $r['place'], round((float)$r['time'], 2), LAPS, ($r['touch'] ?? false) === true ? 1 : 0, $stamp]);
+    $db->prepare('INSERT INTO races (uuid, season, car, place, time, laps, touch, created, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$uuid, $r['season'], $r['car'], $r['place'], round((float)$r['time'], 2), LAPS, ($r['touch'] ?? false) === true ? 1 : 0, $stamp, $mode]);
 }
 
-function add_unfinished(PDO $db, string $uuid, array $u, string $stamp): void
+function add_unfinished(PDO $db, string $uuid, array $u, string $stamp, string $mode = 'season'): void
 {
-    $db->prepare('INSERT INTO unfinished (uuid, season, car, time, laps, created) VALUES (?, ?, ?, ?, ?, ?)')
-        ->execute([$uuid, $u['season'], $u['car'], round((float)$u['time'], 2), $u['laps'], $stamp]);
+    $db->prepare('INSERT INTO unfinished (uuid, season, car, time, laps, created, mode) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$uuid, $u['season'], $u['car'], round((float)$u['time'], 2), $u['laps'], $stamp, $mode]);
 }
 
 // Why a championship's end can't be logged, or null when it can (since

@@ -6,7 +6,7 @@
 //   minor – new features
 //   build – fixes and balance tweaks
 // Bump it with every deploy, tag the commit vX.Y.Z and add a CHANGELOG.md entry.
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 
 // ---------------------------------------------------------------------------
 // World / projection constants
@@ -53,9 +53,9 @@ const SURFACES = {
 //   accelDry  – acceleration on dry tarmac
 //   accelWet  – acceleration on rain / snow
 // Since 2.5.0 four cars are won: `unlock` n opens with the player's nth
-// championship win (Unlocks in profiles.js), and `champ: false` keeps a car
-// out of the championship (the Scoupe: two players only, and the computer
-// drivers never take it).
+// championship win (Unlocks in records.js), and `champ: false` keeps a car
+// out of the championship (the Scoupe: single races and two players only, and
+// the computer drivers never take it).
 // ---------------------------------------------------------------------------
 const CARS = [
   {
@@ -80,7 +80,7 @@ const CARS = [
     model: 'LANCER EVOLUTION I',
     short: 'LANCER EVO',
     year: 1992,
-    spec: '2.0 L TURBO I4 · 250 PS · 4WD',
+    spec: '2.0 L TURBO I4 · 250 HP · 4WD',
     stats: { speed: 2, corner: 5, accelDry: 4, accelWet: 5 },
     paint: '#f0f0ea',
     altPaint: '#e2b912',
@@ -114,7 +114,7 @@ const CARS = [
     model: 'A610 TURBO',
     short: 'A610',
     year: 1991,
-    spec: '3.0 L TURBO V6 · 250 PS · RWD',
+    spec: '3.0 L TURBO V6 · 250 HP · RWD',
     // Rear-engined: a touch more traction in the wet, a touch less grip.
     stats: { speed: 4, corner: 3.5, cornerWet: 3, accelDry: 4, accelWet: 3.5 },
     paint: '#1d4fa8',
@@ -132,7 +132,7 @@ const CARS = [
     model: '300ZX TWIN TURBO',
     short: '300ZX',
     year: 1992,
-    spec: '3.0 L TWIN-TURBO V6 · 280 PS · RWD',
+    spec: '3.0 L TWIN-TURBO V6 · 280 HP · RWD',
     stats: { speed: 4, corner: 3, accelDry: 4.5, accelWet: 3.5 },
     paint: '#b4b9c2',
     altPaint: '#c4161c',
@@ -149,7 +149,7 @@ const CARS = [
     model: '968 TURBO S',
     short: '968',
     year: 1992,
-    spec: '3.0 L TURBO I4 · 305 PS · RWD',
+    spec: '3.0 L TURBO I4 · 305 HP · RWD',
     stats: { speed: 3.5, corner: 4, accelDry: 4, accelWet: 3 },
     paint: '#f0c419',
     altPaint: '#1b2236',
@@ -166,7 +166,7 @@ const CARS = [
     model: '348 TB',
     short: '348',
     year: 1992,
-    spec: '3.4 L V8 · 300 CV · RWD',
+    spec: '3.4 L V8 · 300 HP · RWD',
     stats: { speed: 4.5, corner: 3.5, accelDry: 3.5, accelWet: 2.5 },
     paint: '#d0181c',
     altPaint: '#e8c21a',
@@ -183,7 +183,7 @@ const CARS = [
     model: 'SCOUPE TURBO',
     short: 'SCOUPE',
     year: 1993,          // the Turbo came with the facelift
-    spec: '1.5 L TURBO I4 · 115 PS · FWD',
+    spec: '1.5 L TURBO I4 · 115 HP · FWD',
     // The slowest car there is, but light on its feet in the wet. Its dry
     // acceleration is 2½ (still the lowest), or Autumn's first checkpoint is
     // out of reach (0.1 s to spare at 85% autopilot with 1; 5 s with 2½).

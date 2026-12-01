@@ -180,13 +180,16 @@ const Render = {
         const sx = U.mod(st.x - car.skyOffset * 0.25 * bg.W, bg.W);
         if (sx < w) Px.rect(ctx, Math.floor(sx), Math.floor(st.y * hz * 0.9), 1, 1, st.bright ? '#ffffff' : '#7d88a8');
       }
+      // At dawn the moon sets behind the hills as fast as the sun rises (the
+      // sun's path backwards), paling as the sky gets light.
       const sx = U.mod(w * 0.25 - car.skyOffset * 0.25 * bg.W, bg.W);
+      const my = U.lerp(hz * 0.95, hz * 0.28, dark);
       if (sx < w + 20) {
         ctx.globalAlpha = 0.12 * dark;
-        Px.disc(ctx, sx, hz * 0.28, split ? 10 : 15, N.moon);
-        ctx.globalAlpha = dark;
-        Px.disc(ctx, sx, hz * 0.28, split ? 5 : 7, N.moon);
-        Px.disc(ctx, sx + (split ? 1 : 2), hz * 0.28 - 1, split ? 1 : 2, U.shade(N.moon, -0.12));
+        Px.disc(ctx, sx, my, split ? 10 : 15, N.moon);
+        ctx.globalAlpha = Math.min(1, 0.5 + dark);
+        Px.disc(ctx, sx, my, split ? 5 : 7, N.moon);
+        Px.disc(ctx, sx + (split ? 1 : 2), my - 1, split ? 1 : 2, U.shade(N.moon, -0.12));
       }
       ctx.globalAlpha = 1;
     }
@@ -488,6 +491,18 @@ const Render = {
       const col = i >= cells - 2 ? '#ff2020' : i >= cells - 5 ? '#ffd020' : '#40e040';
       ctx.fillStyle = on ? col : 'rgba(0,0,0,0.45)';
       ctx.fillRect(w - 128 + i * 6, 24, 5, 4);
+    }
+    // A shift light for manual gears (since 2.6.0). Every gear pulls hardest
+    // right up to the limiter (Physics.powerCurve), where the drive cuts out,
+    // so the time to change up is the top of the revs: SHIFT blinks from a
+    // moment before (90%), from the car's real revs (car.rpm lags a little,
+    // for the sound), red once it's at the change (97%, where the automatic
+    // changes up) or on the limiter.
+    const rev = car.speed / (car.ph.top * car.ph.ratios[car.gear]);
+    const upTo = car.manual && car.gear < car.ph.ratios.length - 1 && !car.finished && !car.out;
+    if (upTo && rev >= 0.9 && Math.floor(time * 8) % 2 === 0) {
+      Px.rect(ctx, w - 174, 21, 42, 10, rev >= 0.97 ? '#ff2020' : '#ffd020');
+      Px.text(ctx, 'SHIFT', w - 153, 22, 8, '#000000', 'center');
     }
 
     // Start lights.

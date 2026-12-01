@@ -34,7 +34,9 @@ const Records = {
   // {unfinished: {season, car, time, laps}} for one left after GO; since
   // 2.5.0 also {championship: {car, place, points, completed, touch}} with the
   // total, and {duel: {season, car, place, time, laps, touch}} on its own for
-  // a two-player race (no records). `beacon`:
+  // a two-player race (no records); since 2.6.0 `mode` with the times and
+  // the race, where they came from ('season', the championship, or 'race', a
+  // single race; api/lib.php MODES). `beacon`:
   // the page is going away, so hand it to the browser (no answer).
   submit(player, entries, done, log, beacon) {
     if ((!entries.length && !log) || location.protocol === 'file:') return;

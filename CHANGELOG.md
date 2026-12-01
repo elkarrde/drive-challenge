@@ -4,6 +4,31 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.6.0 — 2026-12-01
+
+- A single race for one player: on the title screen, left and right turn 1 PLAYER from
+  SEASON (the championship) to RACE (on a phone, the arrows on the big button). Choose the
+  season on the stage card, then race it as in the championship: the same track, 19 computer
+  cars and the start from the back. There are no points, and you can race again or pick
+  another season as often as you like.
+- Any car you have can race a single race, the Scoupe too. Its lap and race times go on the
+  season's records with everyone else's; it still can't enter the championship. Cars still to
+  be won stay locked, and only a championship win opens them.
+- The server notes where each time and race came from, the championship or a single race
+  (`mode` in `records`, `times`, `races` and `unfinished`; everything before was the
+  championship). The high scores mix them as before; the admin tags single races.
+- RECORDS on the title menu is now HIGH SCORES (and so is the screen's heading); the phone's
+  menu buttons are wider to fit it.
+- The admin is "Game admin" now (it was "Records admin").
+- A shift light for manual gears: SHIFT blinks by the rev counter a moment before it's
+  time to change up, amber at first and red once it's time (where the automatic would
+  change up; every gear pulls hardest right up to the limiter, where it stops).
+- The cars' power is all in HP (the Evo, the A610, the 300ZX, the 968 and the Scoupe said PS,
+  the 348 CV).
+- Summer's dawn: the moon sets behind the hills through the second lap as the sun rises,
+  instead of hanging in the morning sky.
+- Records are kept.
+
 ## 2.5.0 — 2026-12-01
 
 - Five more cars, drawn from photos of the real ones: the Renault Alpine A610 Turbo, the

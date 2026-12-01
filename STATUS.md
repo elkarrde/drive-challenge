@@ -5,10 +5,10 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.5.0 |
+| Version | v2.6.0 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.5.0 on 2026-12-01; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.6.0 on 2026-12-01; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -88,3 +88,20 @@ tables, two-player races, merges carrying wins), the Profile totals, activity an
 counting two-player laps, the car select (locked, two players only), the two-player stage
 card, race and results, the championship's end with a new car, and the admin. Needs a hand
 play-test.
+
+2.6.0 adds a single race for one player (SEASON / RACE on the title menu; the stage card
+picks the season). It is the championship stage's race without points, so its times go on
+the same records, from any car the player has, the Scoupe too (the server now takes the
+Scoupe's laps, races and race log; championship totals still only the championship cars).
+Checked in headless Chrome: the title slider (desktop and phone), the car select (Scoupe open
+in RACE, locked in SEASON), the season picker, a Scoupe race on autopilot to the results
+(18th; lap, race and race log sent, with `mode: race`) and back for a rematch; the HIGH
+SCORES menu (desktop and phone). In PHP 8.3 Docker on a copy of the live database (the
+1 Dec pre-2.5.0 backup): the `mode` columns added (old rows: `season`), single-race and
+championship times stored with their mode, a Scoupe time refused from the championship, a
+championship or an unknown mode in a single race refused (400), the high scores unchanged
+(no mode in the rows), a merge keeping the mode, and the admin (Game admin, Single tags). Also in 2.6.0: a blinking SHIFT
+light for manual gears (90% of the revs, red at 97%), the moon setting at Summer's dawn,
+power in HP for every car. Live database backed up first
+(`api/data/backups/records-2026-12-01-pre-v2.6.0.sqlite` and Filen); the `mode` migration
+dry-run on it was clean. Needs a hand play-test (a single race, the shift light).

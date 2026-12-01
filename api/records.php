@@ -13,7 +13,7 @@
 //           since 2.5.0 also `wins`, the championships it won (cars unlocked).
 //   POST  → {version, uuid, name, named?, entries: [{kind, season, car, value, touch?}],
 //           race?: {season, car, place, time, touch?}, unfinished?: {season, car, time, laps},
-//           championship?: {car, place, points, completed, touch?}} | {version, uuid, name, duel: {...}}
+//           championship?: {car, place, points, completed, touch?}, mode?} | {version, uuid, name, duel: {...}}
 //           records each entry that beats the player's own best (touch: driven
 //           on a touch screen, marked in the tables), logs every entry (the
 //           times table) and answers {results: [{kind, season, rank, improved}]};
@@ -31,6 +31,10 @@
 //           null), time, laps}, for the laps and driving time only (no records;
 //           the unfinished rate limit). A record taken from another
 //           player is told to the Profile page (notify_panel()) after the answer.
+//           Since 2.6.0 mode (MODES; 'season' when missing): where the times
+//           and the race came from, the championship or a single race. It is
+//           kept with them, not shown: the tables mix both. A single race
+//           takes any car (the Scoupe too) and carries no championship.
 //   POST  → {op: 'adopt', from, to, name?, named?} (since 2.3.0): the game's own player 1 from
 //           before the site's player (iso3200.player) moves onto it, or onto a
 //           new UUID where the browser has none: everything of `from` goes to
@@ -125,7 +129,9 @@ try {
     $unfinished = is_array($in) && is_array($in['unfinished'] ?? null) ? $in['unfinished'] : null;
     $championship = is_array($in) && is_array($in['championship'] ?? null) ? $in['championship'] : null;
     $duel = is_array($in) && is_array($in['duel'] ?? null) ? $in['duel'] : null;
+    $mode = is_array($in) ? ($in['mode'] ?? 'season') : null;
     if (!valid_uuid($uuid)
+        || !in_array($mode, MODES, true) || ($mode !== 'season' && $championship !== null)
         || $name === '' || in_array($name, AI_DRIVERS, true)
         || !is_array($entries) || count($entries) > 3 || ($race !== null && $unfinished !== null)
         || ($duel !== null && ($entries || $race !== null || $unfinished !== null || $championship !== null))
@@ -161,8 +167,8 @@ try {
             json_out(429, ['error' => 'too many submissions, try again later']);
             exit;
         }
-        $kept = unfinished_problem($unfinished) === null;
-        if ($kept) add_unfinished($db, $uuid, $unfinished, $stamp);
+        $kept = unfinished_problem($unfinished, $mode) === null;
+        if ($kept) add_unfinished($db, $uuid, $unfinished, $stamp, $mode);
         json_out(200, ['results' => [], 'kept' => $kept]);
         exit;
     }
@@ -178,7 +184,7 @@ try {
     $results = [];
     $taken = [];   // records taken from others, for the Profile page's Telegram messages
     foreach ($entries as $e) {
-        if (!is_array($e) || entry_problem($e) !== null) {
+        if (!is_array($e) || entry_problem($e, $mode) !== null) {
             $results[] = ['kind' => $e['kind'] ?? null, 'season' => $e['season'] ?? '', 'rank' => null, 'improved' => false, 'rejected' => true];
             continue;
         }
@@ -192,26 +198,26 @@ try {
         $prev = $old->fetchColumn();
         $improved = $prev === false || ($cmp === '<' ? $e['value'] < $prev : $e['value'] > $prev);
         if ($improved) {
-            $db->prepare('INSERT INTO records (version, kind, season, uuid, car, value, created, touch) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            $db->prepare('INSERT INTO records (version, kind, season, uuid, car, value, created, touch, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (version, kind, season, uuid) DO UPDATE SET car = excluded.car, value = excluded.value,
-                    created = excluded.created, touch = excluded.touch')
-                ->execute([RECORDS_VERSION, $kind, $season, $uuid, $e['car'], $e['value'], $stamp, ($e['touch'] ?? false) === true ? 1 : 0]);
+                    created = excluded.created, touch = excluded.touch, mode = excluded.mode')
+                ->execute([RECORDS_VERSION, $kind, $season, $uuid, $e['car'], $e['value'], $stamp, ($e['touch'] ?? false) === true ? 1 : 0, $mode]);
         }
         $rank = null;
         foreach (top($db, $kind, $season) as $i => $row) {
             if ($row['uuid'] === $uuid) $rank = $i + 1;
         }
         // Every time goes in the log.
-        $db->prepare('INSERT INTO times (version, kind, season, uuid, value, touch, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([RECORDS_VERSION, $kind, $season, $uuid, $e['value'], ($e['touch'] ?? false) === true ? 1 : 0, $stamp]);
+        $db->prepare('INSERT INTO times (version, kind, season, uuid, value, touch, created, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([RECORDS_VERSION, $kind, $season, $uuid, $e['value'], ($e['touch'] ?? false) === true ? 1 : 0, $stamp, $mode]);
         if ($improved && $rank === 1 && $lead && $lead['uuid'] !== $uuid) {
             $taken[] = ['type' => 'record', 'uuid' => $lead['uuid'], 'value' => (float)$e['value'], 'old' => (float)$lead['value']]
                 + array_diff_key(record_line($kind, $season, $lead), ['name' => 1, 'value' => 1]);
         }
         $results[] = ['kind' => $kind, 'season' => $season, 'rank' => $rank, 'improved' => $improved];
     }
-    if ($race !== null && race_problem($race) === null) add_race($db, $uuid, $race, $stamp);
-    if ($unfinished !== null && unfinished_problem($unfinished) === null) add_unfinished($db, $uuid, $unfinished, $stamp);
+    if ($race !== null && race_problem($race, $mode) === null) add_race($db, $uuid, $race, $stamp, $mode);
+    if ($unfinished !== null && unfinished_problem($unfinished, $mode) === null) add_unfinished($db, $uuid, $unfinished, $stamp, $mode);
     if ($championship !== null && championship_problem($championship) === null) add_championship($db, $uuid, $championship, $stamp);
     $db->commit();
     json_out(200, ['results' => $results, 'wins' => wins($db, $uuid)]);

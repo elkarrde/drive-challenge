@@ -67,10 +67,18 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
   Change handling by changing `Physics.derive`, not by special-casing car ids. Each car has a
   painter in `CarPainters` (`js/sprites.js`) with its size in `CAR_ART` and its lamps in
   `CAR_LIGHTS`, and is named in `CARS`/`CAR_NAMES` in `api/lib.php` (`CHAMP_CARS`: all but
-  the Scoupe). Since 2.5.0 four cars are won: `unlock` n opens with player 1's nth
+  the Scoupe, for championships and their totals; lap and race times take any car). Since 2.5.0 four cars are won: `unlock` n opens with player 1's nth
   one-player championship win (`Unlocks` in `js/records.js`, counted by the server:
   `championships` and `head_start`, `wins()`, `me.wins`), and `champ: false` (the Scoupe)
-  means two players only; the computer drivers take every championship car, won or not.
+  means single races and two players only; the computer drivers take every championship car, won or not.
+- One player has modes (`SOLO_MODES`, `Game.soloMode`; left/right on 1 PLAYER): SEASON, the
+  championship, and RACE (since 2.6.0), a single race (`SingleRace` in `js/screens.js`): one
+  season of their choice against the championship stage's field, the same records, no
+  points. `pick` on a single race or a duel lets the stage card choose the season
+  (`Game.pickStage`). Time Attack is to be a third mode. The POST carries the mode
+  (`Race.mode`; `MODES` in `api/lib.php`: `season`, `race`), and the server keeps it in a
+  `mode` column of `records`, `times`, `races` and `unfinished`. It is never shown apart in
+  the high scores (the player-facing name of the records); the admin tags single races.
 - Two players (since 2.5.0) race one season of their choice, just the two of them (`Duel`
   in `js/screens.js`, `Race` with `duel`): no records, and the race log keeps only laps and
   driving time (`duels` table; `driving()`, `activity()` and the Wrapped count them).

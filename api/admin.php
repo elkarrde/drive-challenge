@@ -1,6 +1,6 @@
 <?php
 // ---------------------------------------------------------------------------
-// Records admin: log in with the password whose hash is in data/config.php,
+// Game admin: log in with the password whose hash is in data/config.php,
 // then see the players and each season's tables, and delete single entries or
 // everything from one player. Tabs are links (?tab=players, a season, or
 // champ): the page runs no scripts, and its forms post back to the tab
@@ -201,7 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <div class="wrap">
     <form method="post" class="card login">
       <div class="eyebrow">DRIVE CHALLENGE</div>
-      <h1>Records admin</h1>
+      <h1>Game admin</h1>
       <?php if ($msg): ?><p class="msg error"><?= $h($msg) ?></p><?php endif ?>
       <?= $hidden(['csrf' => $csrf, 'action' => 'login']) ?>
       <label class="muted" for="pw">Password</label>
@@ -247,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <header>
       <div>
         <div class="eyebrow">DRIVE CHALLENGE</div>
-        <h1>Records admin</h1>
+        <h1>Game admin</h1>
       </div>
       <div class="links">
         <a href="../">Game</a>
@@ -273,10 +273,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       (SELECT COALESCE(SUM(time), 0) FROM races) + (SELECT COALESCE(SUM(time), 0) FROM unfinished) + (SELECT COALESCE(SUM(time), 0) FROM duels) AS time,
       (SELECT COUNT(*) FROM unfinished) AS dnf, (SELECT COUNT(*) FROM duels) AS duels,
       (SELECT COUNT(*) FROM championships WHERE place = 1 AND completed = 1) AS titles')->fetch();
-  // done: 1 a race finished, 0 one left unfinished, 2 a two-player race.
-  $recent = $db->query("SELECT uuid, season, car, place, time, laps, created, 1 AS done FROM races
-      UNION ALL SELECT uuid, season, car, NULL, time, laps, created, 0 FROM unfinished
-      UNION ALL SELECT uuid, season, car, place, time, laps, created, 2 FROM duels ORDER BY created DESC LIMIT 10")->fetchAll();
+  // done: 1 a race finished, 0 one left unfinished, 2 a two-player race;
+  // mode: the championship or a single race (MODES, since 2.6.0).
+  $recent = $db->query("SELECT uuid, season, car, place, time, laps, created, 1 AS done, mode FROM races
+      UNION ALL SELECT uuid, season, car, NULL, time, laps, created, 0, mode FROM unfinished
+      UNION ALL SELECT uuid, season, car, place, time, laps, created, 2, 'duel' FROM duels ORDER BY created DESC LIMIT 10")->fetchAll();
   $cars = $db->query('SELECT car, COUNT(*) AS n FROM (SELECT car FROM races UNION ALL SELECT car FROM duels) GROUP BY car')->fetchAll(PDO::FETCH_KEY_PAIR);
 ?>
     <div class="facts">
@@ -301,7 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               <td><?= $season($r['season']) ?></td>
               <td><?= $car($r['car']) ?></td>
               <td class="num"><?= (int)$r['done'] === 2 ? '<span class="tag" title="two players">2P</span> ' . ($r['place'] === null ? '<span class="tag dnf">DNF</span>' : (int)$r['place'])
-                : ($r['done'] ? ((int)$r['place'] === 1 ? '<span class="tag win">1st</span>' : (int)$r['place']) : '<span class="tag dnf" title="' . (int)$r['laps'] . ' of ' . LAPS . ' laps">DNF</span>') ?></td>
+                : ($r['mode'] === 'race' ? '<span class="tag" title="a single race, not the championship">Single</span> ' : '') . ($r['done'] ? ((int)$r['place'] === 1 ? '<span class="tag win">1st</span>' : (int)$r['place']) : '<span class="tag dnf" title="' . (int)$r['laps'] . ' of ' . LAPS . ' laps">DNF</span>') ?></td>
               <td class="num"><?= $h($time($r['time'])) ?></td>
               <td class="muted"><?= $h($ago($r['created'])) ?></td>
             </tr>

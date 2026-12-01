@@ -23,7 +23,8 @@ const Game = {
   fadeDir: 0,
   time: 0,
   attractSeason: 0,
-  duelStage: 0,      // the season two players last chose
+  pickStage: 0,      // the season last chosen for a single race or two players
+  soloMode: 0,       // what 1 PLAYER plays (SOLO_MODES)
 
   go(screen) {
     this.next = screen;
@@ -56,6 +57,11 @@ const Game = {
     }
   },
 };
+
+// What one player can play, left/right on the title menu (since 2.6.0): the
+// championship of the four seasons, or a single race. Time Attack goes here
+// one day.
+const SOLO_MODES = ['SEASON', 'RACE'];
 
 // ---- shared drawing helpers -------------------------------------------------
 const UI = {
@@ -210,19 +216,27 @@ class TitleScreen {
     }
     const items = this.items;
     this.sel = Math.min(this.sel, items.length - 1);
+    let dir = 0;
     items.forEach((s, i) => {
       const [x0, y0, x1, y1] = this.box(i);
-      if (Input.tapIn(x0, y0, x1, y1)) { this.sel = i; m.fire = true; }
+      if (!Input.tapIn(x0, y0, x1, y1)) return;
+      this.sel = i;
+      // The ends of the phone's big button turn the mode over.
+      if (i === 0 && Input.phone && Input.tapIn(x0, y0, x0 + 56, y1)) dir = -1;
+      else if (i === 0 && Input.phone && Input.tapIn(x1 - 56, y0, x1, y1)) dir = 1;
+      else m.fire = true;
     });
     if (m.up) { this.sel = U.mod(this.sel - 1, items.length); Sfx.blip(); }
     if (m.down) { this.sel = U.mod(this.sel + 1, items.length); Sfx.blip(); }
+    if (this.sel === 0 && !dir) dir = (m.right ? 1 : 0) - (m.left ? 1 : 0);
+    if (dir) { Game.soloMode = U.mod(Game.soloMode + dir, SOLO_MODES.length); Sfx.blip(); }
     if (m.fire) {
       Sfx.select();
       const item = items[this.sel];
       if (item === 'CONTROLS') this.showControls = true;
       else if (item === 'SOUND') Sfx.cycle();
       else if (item === 'MUSIC') Music.cycle();
-      else if (item === 'RECORDS') Game.go(new RecordsScreen());
+      else if (item === 'HIGH SCORES') Game.go(new RecordsScreen());
       else {
         if (Input.phone) goFullscreen();
         Game.go(new SetupScreen(item === '2 PLAYERS' ? 2 : 1));
@@ -233,18 +247,18 @@ class TitleScreen {
   // A phone has one player, big buttons, and buttons for the sound and music
   // levels (M and N on a keyboard).
   get items() {
-    return Input.phone ? ['RACE', 'RECORDS', 'CONTROLS', 'SOUND', 'MUSIC'] : ['1 PLAYER', '2 PLAYERS', 'RECORDS', 'CONTROLS'];
+    return Input.phone ? ['1 PLAYER', 'HIGH SCORES', 'CONTROLS', 'SOUND', 'MUSIC'] : ['1 PLAYER', '2 PLAYERS', 'HIGH SCORES', 'CONTROLS'];
   }
 
-  // The tap target of a menu item, in canvas pixels. On a phone RACE is a
-  // wide button and the rest go in pairs below it.
+  // The tap target of a menu item, in canvas pixels. On a phone 1 PLAYER is a
+  // wide button (its mode on it, ◄ ► at the ends) and the rest go in pairs below it.
   box(i) {
     if (Input.phone) {
-      if (i === 0) return [80, 110, 400, 146];
-      const x = (i % 2) ? 80 : 244, y = 152 + ((i - 1) >> 1) * 42;
-      return [x, y, x + 156, y + 36];
+      if (i === 0) return [40, 110, 440, 146];
+      const x = (i % 2) ? 40 : 244, y = 152 + ((i - 1) >> 1) * 42;
+      return [x, y, x + 196, y + 36];
     }
-    return [SCREEN_W / 2 - 90, 130 + i * 17, SCREEN_W / 2 + 90, 147 + i * 17];
+    return [SCREEN_W / 2 - 110, 130 + i * 17, SCREEN_W / 2 + 110, 147 + i * 17];
   }
 
   draw(ctx) {
@@ -261,13 +275,20 @@ class TitleScreen {
       const values = { SOUND: VOLUME_STEPS[Sfx.vol][0], MUSIC: VOLUME_STEPS[Music.vol][0] };
       this.items.forEach((s, i) => {
         const [x0, y0, x1, y1] = this.box(i);
-        UI.button(ctx, x0, y0, x1 - x0, y1 - y0, s, values[s], i === this.sel);
+        UI.button(ctx, x0, y0, x1 - x0, y1 - y0, i ? s : SOLO_MODES[Game.soloMode], values[s], i === this.sel);
       });
+      const [x0, y0, x1] = this.box(0), c = this.sel === 0 ? COL.title : COL.text;
+      UI.text(ctx, '◄', x0 + 12, y0 + 10, 16, c, 'left');
+      UI.text(ctx, '►', x1 - 12, y0 + 10, 16, c, 'right');
       UI.text(ctx, demoLine, SCREEN_W / 2, 248, 8, COL.dim);
       UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
     } else {
-      UI.panel(ctx, SCREEN_W / 2 - 90, 126, 180, 80);
-      UI.menu(ctx, this.items, this.sel, SCREEN_W / 2, 134, 17);
+      UI.panel(ctx, SCREEN_W / 2 - 110, 126, 220, 80);
+      UI.menu(ctx, this.items.map((s, i) => i ? s : s + ': ' + SOLO_MODES[Game.soloMode]), this.sel, SCREEN_W / 2, 134, 17);
+      if (this.sel === 0) {
+        UI.text(ctx, '◄', SCREEN_W / 2 - 102, 134, 8, COL.title, 'left');
+        UI.text(ctx, '►', SCREEN_W / 2 + 102, 134, 8, COL.title, 'right');
+      }
       UI.text(ctx, demoLine, SCREEN_W / 2, 214, 8, COL.dim);
       UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
       UI.text(ctx, 'M: MUSIC   N: SOUND   ESC: BACK / PAUSE', SCREEN_W / 2, 278, 8, COL.dim);
@@ -334,6 +355,7 @@ class SetupScreen {
   constructor(players) {
     this.players = players;
     this.solo = players === 1;
+    this.single = this.solo && SOLO_MODES[Game.soloMode] === 'RACE';
     this.slots = [];
     // Rows: 0 name, 1 car, 2 gears, 3 start. `edit` is set while renaming.
     for (let i = 0; i < players; i++) this.slots.push({ car: i === 1 ? 2 : 0, manual: false, row: 1, ready: false, edit: null });
@@ -396,15 +418,15 @@ class SetupScreen {
   }
 
   // Whether slot i may race the car it shows: a car still to be won can't
-  // (Unlocks), nor the Scoupe in the championship (two players only).
+  // (Unlocks), nor the Scoupe in the championship (single races and two players).
   available(i) {
     const def = CARS[this.slots[i].car];
-    return def.champ === false ? !this.solo : Unlocks.open(def);
+    return def.champ === false ? !this.solo || this.single : Unlocks.open(def);
   }
 
   // Why not, in the room a panel has.
   lockText(def, wide) {
-    if (def.champ === false) return 'TWO PLAYERS ONLY';
+    if (def.champ === false) return 'SINGLE RACE OR TWO PLAYERS ONLY';
     const need = Unlocks.need(def), s = need > 1 ? 'S' : '';
     if (!wide) return 'LOCKED: ' + need + ' MORE WIN' + s;
     return Unlocks.wins() ? 'WIN ' + need + ' MORE CHAMPIONSHIP' + s + ' TO UNLOCK'
@@ -456,7 +478,8 @@ class SetupScreen {
         id: Profiles.get(i).id,
         name: Profiles.get(i).name,
       }));
-      Game.go(this.solo ? new StageScreen(new Championship(humans), 0) : new StageScreen(new Duel(humans), Game.duelStage || 0));
+      const what = !this.solo ? new Duel(humans) : this.single ? new SingleRace(humans) : new Championship(humans);
+      Game.go(new StageScreen(what, what.pick ? Game.pickStage : 0));
     }
   }
 
@@ -602,6 +625,7 @@ class Championship {
   constructor(humans) {
     this.humans = humans.map(h => ({ ...h, points: 0, alive: true }));
     this.roster = makeRoster(U.rng(Math.floor(Math.random() * 1e9)));
+    this.mode = 'season';
     this.points = new Map(this.roster.map(r => [r.id, 0]));
     for (const h of this.humans) this.points.set(h.id, 0);
     this.stage = 0;
@@ -648,6 +672,7 @@ class Duel {
     this.humans = humans.map(h => ({ ...h, points: 0, alive: true, won: 0 }));
     this.roster = [];
     this.duel = true;
+    this.pick = true;                 // the players choose the season
     this.history = [];
   }
 
@@ -671,6 +696,30 @@ class Duel {
   }
 }
 
+// ---- a single race (since 2.6.0) ------------------------------------------------
+// One player on a season of their choosing, against the field of that
+// season's championship stage (the same track, rivals and grid, so the same
+// records), with no points and any car they have, the Scoupe too. As many
+// rematches as they like, against the same drivers.
+class SingleRace {
+  constructor(humans) {
+    this.humans = humans.map(h => ({ ...h, points: 0, alive: true }));
+    this.roster = makeRoster(U.rng(Math.floor(Math.random() * 1e9)));
+    this.single = true;
+    this.mode = 'race';
+    this.pick = true;
+    this.history = [];
+  }
+
+  get twoPlayer() { return false; }
+  alive() { return this.humans; }
+
+  record(rows, raceHumans) {
+    for (const r of rows) if (r.human >= 0) raceHumans[r.human].lastPos = r.dnf ? null : r.pos;
+    this.history.push(rows);
+  }
+}
+
 // ---- stage intro ----------------------------------------------------------------
 class StageScreen {
   constructor(champ, stage) {
@@ -681,12 +730,13 @@ class StageScreen {
     this.setStage(stage);
   }
 
-  // Two players choose the season here (left/right); a championship has its order.
+  // A single race and two players choose the season here (left/right); a
+  // championship has its order.
   setStage(stage) {
     this.stage = stage;
     this.season = SEASONS[stage];
-    this.race = new Race({ season: this.season, stage, humans: this.humans, roster: this.champ.roster, duel: !!this.champ.duel });
-    if (this.champ.duel) Game.duelStage = stage;
+    this.race = new Race({ season: this.season, stage, humans: this.humans, roster: this.champ.roster, duel: !!this.champ.duel, mode: this.champ.mode });
+    if (this.champ.pick) Game.pickStage = stage;
   }
 
   enter() { Music.play(this.season.id); }
@@ -700,8 +750,14 @@ class StageScreen {
       back = back || m.back;
       dir = dir || (m.right ? 1 : 0) - (m.left ? 1 : 0);
     }
-    fire = fire || Input.tapped();
-    if (this.champ.duel && dir) {
+    // A phone taps the arrows for another season, the corner to go back.
+    if (this.champ.pick && Input.phone) {
+      if (Input.tapIn(40, 40, 120, 110)) dir = -1;
+      else if (Input.tapIn(SCREEN_W - 120, 40, SCREEN_W - 40, 110)) dir = 1;
+      else if (Input.tapBack()) back = true;
+    }
+    fire = fire || (Input.tapped() && !dir && !back);
+    if (this.champ.pick && dir) {
       this.setStage(U.mod(this.stage + dir, SEASONS.length));
       Music.play(this.season.id);
       Sfx.blip();
@@ -710,7 +766,7 @@ class StageScreen {
       Game.go(new RaceScreen(this.champ, this.race, this.humans));
     } else if (back) {
       Sfx.blip();
-      Game.go(this.champ.duel ? new SetupScreen(2) : new TitleScreen());
+      Game.go(this.champ.pick ? new SetupScreen(this.champ.humans.length) : new TitleScreen());
     }
   }
 
@@ -718,26 +774,28 @@ class StageScreen {
     const car = this.race.humans[0];
     Render.world(ctx, this.view, this.race, car, Game.time);
     const S = this.season, surf = SURFACES[S.surface];
-    const duel = !!this.champ.duel;
-    UI.panel(ctx, 40, 40, SCREEN_W - 80, duel ? 184 : 170);
-    UI.text(ctx, duel ? 'TWO PLAYERS' + (this.champ.score() ? '  ·  ' + this.champ.score() : '') : 'STAGE ' + (this.stage + 1) + ' OF ' + SEASONS.length,
-      SCREEN_W / 2, 52, 8, COL.dim);
+    const duel = !!this.champ.duel, pick = !!this.champ.pick;
+    UI.panel(ctx, 40, 40, SCREEN_W - 80, pick ? 184 : 170);
+    const top = duel ? 'TWO PLAYERS' + (this.champ.score() ? '  ·  ' + this.champ.score() : '')
+      : pick ? 'SINGLE RACE' : 'STAGE ' + (this.stage + 1) + ' OF ' + SEASONS.length;
+    UI.text(ctx, top, SCREEN_W / 2, 52, 8, COL.dim);
     UI.text(ctx, S.name, SCREEN_W / 2, 66, 32, COL.title);
-    if (duel) {
+    if (pick) {
       UI.text(ctx, '◄', 64, 74, 16, COL.title, 'left');
       UI.text(ctx, '►', SCREEN_W - 64, 74, 16, COL.title, 'right');
     }
     UI.text(ctx, S.blurb, SCREEN_W / 2, 106, 8, COL.text);
     UI.text(ctx, 'SURFACE: ' + surf.name + (surf.wet ? '  ·  LOW GRIP' : ''), SCREEN_W / 2, 126, 8, surf.wet ? COL.hi : COL.text);
-    UI.text(ctx, duel ? LAPS + ' LAPS  ·  HEAD TO HEAD  ·  NO RECORDS' : LAPS + ' LAPS  ·  ' + FIELD_SIZE + ' CARS  ·  TOP ' + QUALIFY_POS + ' QUALIFY',
-      SCREEN_W / 2, 142, 8, COL.text);
+    const rules = duel ? 'HEAD TO HEAD  ·  NO HIGH SCORES' : pick ? FIELD_SIZE + ' CARS  ·  ONE RACE' : FIELD_SIZE + ' CARS  ·  TOP ' + QUALIFY_POS + ' QUALIFY';
+    UI.text(ctx, LAPS + ' LAPS  ·  ' + rules, SCREEN_W / 2, 142, 8, COL.text);
     this.humans.forEach((h, i) => {
       const accel = surf.wet ? h.def.stats.accelWet : h.def.stats.accelDry;
       const line = (this.humans.length > 1 ? 'P' + (h.slot + 1) + ' ' : '') + h.def.short + '  ACCEL ' + accel + '/5' + (h.points ? '  ' + h.points + ' PTS' : '');
       UI.text(ctx, line, SCREEN_W / 2, 162 + i * 12, 8, COL.p[h.slot]);
     });
     if (UI.blink(this.t > 0.6)) UI.text(ctx, UI.fire('TO START'), SCREEN_W / 2, 190, 8, COL.title);
-    if (duel) UI.text(ctx, 'LEFT/RIGHT: ANOTHER SEASON  ·  ESC: CARS', SCREEN_W / 2, 208, 8, COL.dim);
+    if (pick) UI.text(ctx, Input.phone ? 'TAP ◄ ► FOR ANOTHER SEASON' : 'LEFT/RIGHT: ANOTHER SEASON  ·  ESC: CARS', SCREEN_W / 2, 208, 8, COL.dim);
+    if (pick) UI.back(ctx);
   }
 }
 
@@ -1002,8 +1060,10 @@ function submitRecords(race, humans, done, { times = true, beacon = false } = {}
       if (isFinite(car.bestLap)) entries.push({ kind: 'lap', season, car: h.def.id, value: +car.bestLap.toFixed(2), touch });
       if (car.finished) entries.push({ kind: 'race', season, car: h.def.id, value: +car.finishTime.toFixed(2), touch });
     }
-    const row = rows.find(r => r.car === car);
-    Records.submit(h, entries, done && (res => done(h, res)), raceLog(race, car, h, row && row.pos), beacon);
+    const row = rows.find(r => r.car === car), part = raceLog(race, car, h, row && row.pos);
+    // Where the times came from (the championship or a single race) goes along; a duel keeps none.
+    const log = race.duel ? part : part || entries.length ? { ...part, mode: race.mode } : null;
+    Records.submit(h, entries, done && (res => done(h, res)), log, beacon);
   });
 }
 
@@ -1018,16 +1078,17 @@ class ResultsScreen {
     this.records = {};
     submitRecords(race, humans, (h, res) => { this.records[h.slot] = res; });
     Music.stop();
-    const anyQ = humans.some(h => h.alive);
-    Sfx.fanfare(anyQ);
+    // A single race cheers a top-10 finish, as the championship cheers qualifying.
+    const good = champ.single ? humans.some(h => h.lastPos && h.lastPos <= QUALIFY_POS) : humans.some(h => h.alive);
+    Sfx.fanfare(good);
   }
 
   update(dt) {
     this.t += dt;
     if (this.t > 0.8 && Input.anyFire()) {
       Sfx.select();
-      // Two players go back to the start for a rematch (or another season).
-      Game.go(this.champ.duel ? new StageScreen(this.champ, this.race.stage) : new StandingsScreen(this.champ, this.race.stage));
+      // A single race and two players go back to the start for a rematch (or another season).
+      Game.go(this.champ.pick ? new StageScreen(this.champ, this.race.stage) : new StandingsScreen(this.champ, this.race.stage));
     }
   }
 
@@ -1038,9 +1099,9 @@ class ResultsScreen {
     UI.text(ctx, 'POS', 22, top, 8, COL.dim, 'left');
     UI.text(ctx, 'DRIVER', 62, top, 8, COL.dim, 'left');
     UI.text(ctx, 'CAR', 222, top, 8, COL.dim, 'left');
-    const duel = !!this.champ.duel;
+    const duel = !!this.champ.duel, pts = !this.champ.pick;
     UI.text(ctx, 'TIME', 392, top, 8, COL.dim, 'right');
-    if (!duel) UI.text(ctx, 'PTS', 458, top, 8, COL.dim, 'right');
+    if (pts) UI.text(ctx, 'PTS', 458, top, 8, COL.dim, 'right');
     const shown = Math.min(this.rows.length, Math.floor(this.t * 30) + 1);
     for (let i = 0; i < shown; i++) {
       const r = this.rows[i], y = top + 12 + i * rowH;
@@ -1051,8 +1112,8 @@ class ResultsScreen {
       UI.text(ctx, h ? h.name : r.name, 62, y, 8, c, 'left');
       UI.text(ctx, r.def.short, 222, y, 8, c, 'left');
       UI.text(ctx, r.dnf ? 'OUT' : U.formatTime(r.time), 392, y, 8, r.dnf ? COL.bad : c, 'right');
-      if (!duel) UI.text(ctx, r.points ? String(r.points) : '-', 458, y, 8, c, 'right');
-      if (i === QUALIFY_POS - 1) { ctx.fillStyle = COL.title; ctx.fillRect(16, y + rowH - 2, SCREEN_W - 32, 1); }
+      if (pts) UI.text(ctx, r.points ? String(r.points) : '-', 458, y, 8, c, 'right');
+      if (pts && i === QUALIFY_POS - 1) { ctx.fillStyle = COL.title; ctx.fillRect(16, y + rowH - 2, SCREEN_W - 32, 1); }
     }
     if (shown < this.rows.length) return;
     const y = SCREEN_H - 24;
@@ -1072,6 +1133,10 @@ class ResultsScreen {
         return { text: tag + 'NEW RECORD! ' + what, c: COL.title };
       }
       const best = isFinite(car.bestLap) ? '  BEST LAP ' + U.formatTime(car.bestLap) : '';
+      if (this.champ.single) {
+        const top = h.lastPos && h.lastPos <= QUALIFY_POS;
+        return { text: tag + (h.lastPos ? 'FINISHED ' + U.ordinal(h.lastPos) : 'DID NOT FINISH') + best, c: top ? COL.good : h.lastPos ? COL.text : COL.bad };
+      }
       return { text: tag + (h.alive ? 'QUALIFIED' : 'NOT QUALIFIED') + best, c: h.alive ? COL.good : COL.bad };
     });
     lines.forEach((l, i) => UI.text(ctx, l.text, SCREEN_W / 2, y - (lines.length - 1 - i) * 10, 8, l.c));
@@ -1146,7 +1211,7 @@ class EndScreen {
     for (const h of champ.humans) {
       const row = this.rows.find(r => r.human === h), touch = !!h.touch;
       Records.submit(h, [{ kind: 'champ', season: '', car: h.def.id, value: h.points, touch }], res => { this.records[h.slot] = res[0]; },
-        { championship: { car: h.def.id, place: row.pos, points: h.points, completed, touch } });
+        { championship: { car: h.def.id, place: row.pos, points: h.points, completed, touch }, mode: 'season' });
     }
     // A win opens the next car (since 2.5.0).
     this.newCar = this.won ? Unlocks.win(champRow.human.id) : null;
@@ -1228,12 +1293,12 @@ class RecordsScreen {
     const season = SEASONS[Math.min(this.page, SEASONS.length - 1)];
     drawBackdrop(ctx, season);
     const champ = this.page === SEASONS.length;
-    UI.text(ctx, 'RECORDS · ' + (champ ? 'CHAMPIONSHIP' : season.name), SCREEN_W / 2, 6, 16, COL.title);
+    UI.text(ctx, 'HIGH SCORES · ' + (champ ? 'CHAMPIONSHIP' : season.name), SCREEN_W / 2, 6, 16, COL.title);
     UI.back(ctx);
     const page = 'PAGE ' + (this.page + 1) + ' OF ' + this.pages;
     UI.text(ctx, Input.phone ? '◄ TAP A SIDE: ' + page + ' ►' : '◄ ► ' + page + '  ·  FIRE: BACK', SCREEN_W / 2, SCREEN_H - 14, 8, COL.dim);
     if (Records.state !== 'ready') {
-      const msg = Records.state === 'failed' ? 'RECORDS ARE ONLY AVAILABLE ONLINE' : 'LOADING...';
+      const msg = Records.state === 'failed' ? 'HIGH SCORES ARE ONLY AVAILABLE ONLINE' : 'LOADING...';
       UI.text(ctx, msg, SCREEN_W / 2, 140, 8, COL.text);
       return;
     }
@@ -1254,7 +1319,7 @@ class RecordsScreen {
   table(ctx, title, rows, y, rowH, fmt) {
     UI.text(ctx, title, SCREEN_W / 2, y, 8, COL.hi);
     if (!rows || !rows.length) {
-      UI.text(ctx, 'NO RECORDS YET', SCREEN_W / 2, y + 16, 8, COL.dim);
+      UI.text(ctx, 'NO SCORES YET', SCREEN_W / 2, y + 16, 8, COL.dim);
       return;
     }
     rows.forEach((r, i) => {

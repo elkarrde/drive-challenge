@@ -90,11 +90,13 @@ Run as a static site (or from `file://`), the game works without records.
 the wins, so the cars follow you to every device you link on the Profile page; anyone with a
 championship total from before 2.5.0 starts with the A610. Locked cars show as silhouettes.
 Until then the computer drivers race them anyway.
-⁵ Two players only: the slowest car there is, but nimble in the wet.
+⁵ Single races and two players only: the slowest car there is, but nimble in the wet. Its
+lap and race times go on the records; it never enters the championship.
 
 Cornering decides how much speed a car loses — and how far it drifts wide — whenever it
 isn't driving straight. Each car can run an automatic or a manual gearbox; manual shifts
-are near-instant, automatic shifts cost a moment of drive.
+are near-instant, automatic shifts cost a moment of drive; with manual gears a SHIFT light
+by the rev counter says when to change up (every gear pulls hardest right up to the limiter).
 
 ## The championship
 
@@ -115,6 +117,14 @@ Each race is three laps from the back of a 20-car grid. A checkpoint every half 
 time to the clock; run out and you're out of the race, but you can retry it (as often as
 you like) or give up. Finish in the top 10 to score
 points (15-12-10-8-6-5-4-3-2-1) and go through to the next stage.
+
+## A single race
+
+On the title screen, left and right turn 1 PLAYER from SEASON (the championship) to RACE. A
+single race is one race on the season of your choice (left and right on the stage card),
+the same as that season's championship stage: the same track, 19 computer cars, the start
+from the back, and the same records. There are no points. Race it again, or choose another
+season, as often as you like. Any car you have can race it, the Scoupe too.
 
 ## Two players
 

@@ -36,7 +36,7 @@ function makeRoster(rng) {
 }
 
 class Race {
-  // opts: { season, stage, humans: [{id, def, manual, paint, name}], roster, attract, duel }
+  // opts: { season, stage, humans: [{id, def, manual, paint, name}], roster, attract, duel, mode }
   constructor(opts) {
     this.season = opts.season;
     this.stage = opts.stage || 0;
@@ -44,6 +44,7 @@ class Race {
     this.track = trackFor(this.season);
     this.attract = !!opts.attract;
     this.duel = !!opts.duel;          // two players, no computer cars, no records
+    this.mode = opts.mode || 'season';  // where its times come from (MODES in api/lib.php)
     this.cars = [];
     this.humans = [];
     this.time = 0;
