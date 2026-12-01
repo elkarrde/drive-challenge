@@ -65,9 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $db->prepare('DELETE FROM records WHERE id = ?')->execute([$id]);
             $msg = 'Entry deleted.';
         } elseif ($action === 'delete_player') {
-            // Everything: their records, every time they sent and their race log.
+            // Everything: their records, every time they sent, their race log and championships.
             $uuid = (string)($_POST['uuid'] ?? '');
-            foreach (['records', 'times', 'races', 'unfinished'] as $t) $db->prepare("DELETE FROM $t WHERE uuid = ?")->execute([$uuid]);
+            foreach (['records', 'times', 'races', 'unfinished', 'championships', 'duels', 'head_start'] as $t) $db->prepare("DELETE FROM $t WHERE uuid = ?")->execute([$uuid]);
             $msg = 'All entries from that player deleted.';
         }
     }
@@ -87,7 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       --bg: #eceff6; --paper: #fbfcff; --ink: #12162a; --muted: #5a6380; --line: #d3d8e6; --soft: #e4e8f2;
       --accent: #ffd21f; --accent-ink: #12162a; --link: #0a7ea6; --good: #1f8a4c; --bad: #c62a2a;
       --autumn: #c2651f; --winter: #2b86c4; --spring: #2f9a5a; --summer: #d23f7a; --champ: #b88a00; --players: #0a8fb8;
-      --lotus: #c8102e; --evo: #f0f0ea; --viper: #14704a;
+      --lotus: #c8102e; --evo: #f0f0ea; --viper: #14704a; --alpine: #1d4fa8; --zx: #b4b9c2; --porsche: #f0c419;
+      --ferrari: #d0181c; --scoupe: #2450a8;
       --pixel: "Press Start 2P", "Courier New", monospace;
       --body: system-ui, "Segoe UI", Roboto, sans-serif;
     }
@@ -184,8 +185,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       '<form method="post" action="' . $h($self) . '" class="inline">' . $hidden(['csrf' => $csrf] + $f)
       . '<button name="action" value="' . $h($action) . '"' . ($class ? ' class="' . $h($class) . '"' : '') . '>' . $h($label) . '</button></form>';
   $time = fn($v) => ($v >= 60 ? intdiv((int)$v, 60) . ':' . str_pad(number_format(fmod((float)$v, 60), 2), 5, '0', STR_PAD_LEFT) : number_format((float)$v, 2));
+  $short = ['lotus' => 'Lotus', 'evo' => 'Evo', 'viper' => 'Viper', 'alpine' => 'A610', 'zx' => '300ZX', 'porsche' => '968',
+      'ferrari' => '348', 'scoupe' => 'Scoupe'];
   $car = fn($id) => '<span class="car" style="--c: var(--' . $h($id) . ')" title="' . $h(CAR_NAMES[$id] ?? $id) . '"><i></i>'
-      . $h(['lotus' => 'Lotus', 'evo' => 'Evo', 'viper' => 'Viper'][$id] ?? $id) . '</span>';
+      . $h($short[$id] ?? $id) . '</span>';
   $season = fn($id) => '<span class="season" style="--c: var(--' . $h($id) . ')"><span class="dot"></span>' . $h(SEASON_NAMES[$id] ?? $id) . '</span>';
   $ago = function ($stamp) {
       if (!$stamp) return '–';
@@ -212,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Everyone, with what they did, from the records and the race log (since 2.4.0).
   $players = [];
   foreach ($db->query('SELECT uuid, name, updated FROM players') as $p) {
-      $players[$p['uuid']] = $p + ['recs' => 0, 'races' => 0, 'wins' => 0, 'podiums' => 0, 'place' => null, 'dnf' => 0,
+      $players[$p['uuid']] = $p + ['recs' => 0, 'races' => 0, 'wins' => 0, 'podiums' => 0, 'place' => null, 'dnf' => 0, 'duels' => 0, 'titles' => 0, 'head' => 0,
           'laps' => 0, 'time' => 0.0, 'touch' => 0, 'last' => $p['updated']];
   }
   $add = function (string $sql) use ($db, &$players) {
@@ -232,6 +235,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $add('SELECT uuid, COUNT(*) AS races, SUM(place = 1) AS wins, SUM(place <= 3) AS podiums, AVG(place) AS place,
       SUM(laps) AS laps, SUM(time) AS time, SUM(touch) * 2 > COUNT(*) AS touch, MAX(created) AS last FROM races GROUP BY uuid');
   $add('SELECT uuid, COUNT(*) AS dnf, SUM(laps) AS laps, SUM(time) AS time, MAX(created) AS last FROM unfinished GROUP BY uuid');
+  $add('SELECT uuid, COUNT(*) AS duels, SUM(laps) AS laps, SUM(time) AS time, MAX(created) AS last FROM duels GROUP BY uuid');
+  $add('SELECT uuid, SUM(place = 1 AND completed = 1) AS titles, MAX(created) AS last FROM championships GROUP BY uuid');
+  $add('SELECT uuid, 1 AS head FROM head_start');
+  $unlockable = count(CHAMP_CARS) - 3;   // the cars a win opens (js/data.js `unlock`)
   uasort($players, fn($a, $b) => strcmp((string)$b['last'], (string)$a['last']));
   $nameOf = fn($uuid) => $players[$uuid]['name'] ?? '?';
   $races = (int)$db->query('SELECT COUNT(*) FROM races')->fetchColumn();
@@ -261,12 +268,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php if ($msg): ?><p class="msg"><?= $h($msg) ?></p><?php endif ?>
 
 <?php if ($tab === 'players'):
-  $all = $db->query('SELECT (SELECT COALESCE(SUM(laps), 0) FROM races) + (SELECT COALESCE(SUM(laps), 0) FROM unfinished) AS laps,
-      (SELECT COALESCE(SUM(time), 0) FROM races) + (SELECT COALESCE(SUM(time), 0) FROM unfinished) AS time,
-      (SELECT COUNT(*) FROM unfinished) AS dnf')->fetch();
+  $all = $db->query('SELECT (SELECT COALESCE(SUM(laps), 0) FROM races) + (SELECT COALESCE(SUM(laps), 0) FROM unfinished)
+          + (SELECT COALESCE(SUM(laps), 0) FROM duels) AS laps,
+      (SELECT COALESCE(SUM(time), 0) FROM races) + (SELECT COALESCE(SUM(time), 0) FROM unfinished) + (SELECT COALESCE(SUM(time), 0) FROM duels) AS time,
+      (SELECT COUNT(*) FROM unfinished) AS dnf, (SELECT COUNT(*) FROM duels) AS duels,
+      (SELECT COUNT(*) FROM championships WHERE place = 1 AND completed = 1) AS titles')->fetch();
+  // done: 1 a race finished, 0 one left unfinished, 2 a two-player race.
   $recent = $db->query("SELECT uuid, season, car, place, time, laps, created, 1 AS done FROM races
-      UNION ALL SELECT uuid, season, car, NULL, time, laps, created, 0 FROM unfinished ORDER BY created DESC LIMIT 10")->fetchAll();
-  $cars = $db->query('SELECT car, COUNT(*) AS n FROM races GROUP BY car ORDER BY n DESC')->fetchAll(PDO::FETCH_KEY_PAIR);
+      UNION ALL SELECT uuid, season, car, NULL, time, laps, created, 0 FROM unfinished
+      UNION ALL SELECT uuid, season, car, place, time, laps, created, 2 FROM duels ORDER BY created DESC LIMIT 10")->fetchAll();
+  $cars = $db->query('SELECT car, COUNT(*) AS n FROM (SELECT car FROM races UNION ALL SELECT car FROM duels) GROUP BY car')->fetchAll(PDO::FETCH_KEY_PAIR);
 ?>
     <div class="facts">
       <div class="fact" style="--c: var(--players)"><b><?= count($players) ?></b><span>players</span></div>
@@ -275,6 +286,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="fact" style="--c: var(--autumn)"><b><?= (int)$all['dnf'] ?></b><span>left unfinished</span></div>
       <div class="fact" style="--c: var(--winter)"><b><?= (int)$all['laps'] ?></b><span>laps driven</span></div>
       <div class="fact" style="--c: var(--summer)"><b><?= number_format($all['time'] / 3600, 1) ?></b><span>hours driving</span></div>
+      <div class="fact" style="--c: var(--champ)"><b><?= (int)$all['titles'] ?></b><span>championships won</span></div>
+      <div class="fact" style="--c: var(--players)"><b><?= (int)$all['duels'] ?></b><span>two-player races (a row per driver)</span></div>
     </div>
     <div class="grid2">
       <section class="card accent" style="--c: var(--players)">
@@ -287,7 +300,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               <td class="name"><?= $h($nameOf($r['uuid'])) ?></td>
               <td><?= $season($r['season']) ?></td>
               <td><?= $car($r['car']) ?></td>
-              <td class="num"><?= $r['done'] ? ((int)$r['place'] === 1 ? '<span class="tag win">1st</span>' : (int)$r['place']) : '<span class="tag dnf" title="' . (int)$r['laps'] . ' of ' . LAPS . ' laps">DNF</span>' ?></td>
+              <td class="num"><?= (int)$r['done'] === 2 ? '<span class="tag" title="two players">2P</span> ' . ($r['place'] === null ? '<span class="tag dnf">DNF</span>' : (int)$r['place'])
+                : ($r['done'] ? ((int)$r['place'] === 1 ? '<span class="tag win">1st</span>' : (int)$r['place']) : '<span class="tag dnf" title="' . (int)$r['laps'] . ' of ' . LAPS . ' laps">DNF</span>') ?></td>
               <td class="num"><?= $h($time($r['time'])) ?></td>
               <td class="muted"><?= $h($ago($r['created'])) ?></td>
             </tr>
@@ -328,7 +342,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="cardhead"><h2>Everyone</h2><span class="muted">most recent first · races and driving since 2.4.0</span></div>
       <div class="scroll"><table>
         <tr><th>Name</th><th class="num">Records</th><th class="num">Races</th><th class="num">Wins</th><th class="num">Podiums</th><th class="num">Avg place</th>
-          <th class="num">Unfinished</th><th class="num">Driving</th><th>Input</th><th>Last seen</th><th>Player</th></tr>
+          <th class="num">Unfinished</th><th class="num" title="two-player races">2P</th><th class="num" title="championships won (+1: head start)">Titles</th>
+          <th class="num" title="cars unlocked">Cars</th><th class="num">Driving</th><th>Input</th><th>Last seen</th><th>Player</th></tr>
         <?php foreach ($players as $uuid => $p): ?>
           <tr>
             <td class="name"><?= $h($p['name']) ?></td>
@@ -338,6 +353,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <td class="num"><?= (int)$p['podiums'] ?: '<span class="muted">–</span>' ?></td>
             <td class="num"><?= $p['place'] !== null ? $h(number_format((float)$p['place'], 1)) : '<span class="muted">–</span>' ?></td>
             <td class="num"><?= (int)$p['dnf'] ?: '<span class="muted">–</span>' ?></td>
+            <td class="num"><?= (int)$p['duels'] ?: '<span class="muted">–</span>' ?></td>
+            <td class="num"><?= (int)$p['titles'] ?: ($p['head'] ? '' : '<span class="muted">–</span>') ?><?= $p['head'] ? '<span class="muted" title="head start">+1</span>' : '' ?></td>
+            <td class="num"><?= min($unlockable, (int)$p['titles'] + (int)$p['head']) ?: '<span class="muted">–</span>' ?></td>
             <td class="num"><?= $p['time'] ? $h($hours((float)$p['time'])) : '<span class="muted">–</span>' ?></td>
             <td><?= $p['races'] ? ($p['touch'] ? 'touch' : 'keys') : '<span class="muted">–</span>' ?></td>
             <td class="muted"><?= $h($ago($p['last'])) ?></td>
@@ -388,7 +406,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="facts" style="--c: var(--<?= $h($tab) ?>)">
       <?php foreach ($tables as $kind => $title): $r = $rows[$kind][0] ?? null; ?>
         <div class="fact"><b><?= $r ? $h($time($r['value'])) : '–' ?></b>
-          <span><?= $kind === 'lap' ? 'lap record' : 'race record' ?><?= $r ? ' · ' . $h($r['name']) . ' · ' . $h(['lotus' => 'Lotus', 'evo' => 'Evo', 'viper' => 'Viper'][$r['car']] ?? $r['car']) : '' ?></span></div>
+          <span><?= $kind === 'lap' ? 'lap record' : 'race record' ?><?= $r ? ' · ' . $h($r['name']) . ' · ' . $h($short[$r['car']] ?? $r['car']) : '' ?></span></div>
       <?php endforeach ?>
       <div class="fact"><b><?= (int)$here['done'] ?></b><span>races finished · <?= (int)$here['dnf'] ?> unfinished</span></div>
       <div class="fact"><b><?= MIN_LAP[$tab] ?> / <?= MIN_RACE[$tab] ?></b><span>fastest allowed lap / race (s)</span></div>

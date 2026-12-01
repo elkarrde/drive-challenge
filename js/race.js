@@ -17,10 +17,11 @@ const RACE = {
   COUNTDOWN: 3.6,
 };
 
-// Computer drivers for a whole championship: fixed car and base skill.
+// Computer drivers for a whole championship: fixed car and base skill. They
+// drive every championship car, the ones still to be won too.
 function makeRoster(rng) {
-  const order = [];
-  for (let i = 0; i < AI_DRIVERS.length; i++) order.push(CARS[i % CARS.length]);
+  const cars = CARS.filter(c => c.champ !== false), order = [];
+  for (let i = 0; i < AI_DRIVERS.length; i++) order.push(cars[i % cars.length]);
   return AI_DRIVERS.map((name, i) => {
     const def = order[i];
     return {
@@ -35,13 +36,14 @@ function makeRoster(rng) {
 }
 
 class Race {
-  // opts: { season, stage, humans: [{id, def, manual, paint, name}], roster, attract }
+  // opts: { season, stage, humans: [{id, def, manual, paint, name}], roster, attract, duel }
   constructor(opts) {
     this.season = opts.season;
     this.stage = opts.stage || 0;
     this.surf = SURFACES[this.season.surface];
     this.track = trackFor(this.season);
     this.attract = !!opts.attract;
+    this.duel = !!opts.duel;          // two players, no computer cars, no records
     this.cars = [];
     this.humans = [];
     this.time = 0;
@@ -70,7 +72,8 @@ class Race {
       .map(r => ({ ...r, skill: Math.min(1, r.base + this.stage * 0.012) }))
       .sort((a, b) => b.skill - a.skill);
     const humans = opts.humans || [];
-    const aiCount = FIELD_SIZE - humans.length;
+    // Two players with no computer cars start from the front row.
+    const aiCount = Math.min(FIELD_SIZE - humans.length, ai.length);
     ai.slice(0, aiCount).forEach((r, slot) => {
       const g = this.track.gridSlot(slot);
       this.cars.push(Physics.createCar(r.def, { id: r.id, name: r.name, paint: r.paint, skill: r.skill, dist: g.dist, x: g.x }));

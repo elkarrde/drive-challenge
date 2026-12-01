@@ -23,6 +23,7 @@ const Game = {
   fadeDir: 0,
   time: 0,
   attractSeason: 0,
+  duelStage: 0,      // the season two players last chose
 
   go(screen) {
     this.next = screen;
@@ -100,8 +101,10 @@ const UI = {
     }
   },
 
-  carImage(ctx, def, paint, cx, bottom, scale, pose) {
-    const img = Sprites.car(def, paint, pose || 0, false);
+  // dark: a silhouette (a car still to be won).
+  carImage(ctx, def, paint, cx, bottom, scale, pose, dark) {
+    let img = Sprites.car(def, paint, pose || 0, false);
+    if (dark) img = Sprites.tint(img, '#1c2234');
     const w = img.width * scale, h = img.height * scale;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(Math.round(cx - w * 0.48), Math.round(bottom - 3), Math.round(w * 0.96), 5);
@@ -261,12 +264,12 @@ class TitleScreen {
         UI.button(ctx, x0, y0, x1 - x0, y1 - y0, s, values[s], i === this.sel);
       });
       UI.text(ctx, demoLine, SCREEN_W / 2, 248, 8, COL.dim);
-      UI.text(ctx, '3 CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
+      UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
     } else {
       UI.panel(ctx, SCREEN_W / 2 - 90, 126, 180, 80);
       UI.menu(ctx, this.items, this.sel, SCREEN_W / 2, 134, 17);
       UI.text(ctx, demoLine, SCREEN_W / 2, 214, 8, COL.dim);
-      UI.text(ctx, '3 CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
+      UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
       UI.text(ctx, 'M: MUSIC   N: SOUND   ESC: BACK / PAUSE', SCREEN_W / 2, 278, 8, COL.dim);
     }
     UI.text(ctx, 'V' + VERSION, 4, SCREEN_H - 10, 8, COL.dim, 'left');
@@ -392,6 +395,22 @@ class SetupScreen {
     m.up = m.down = false;
   }
 
+  // Whether slot i may race the car it shows: a car still to be won can't
+  // (Unlocks), nor the Scoupe in the championship (two players only).
+  available(i) {
+    const def = CARS[this.slots[i].car];
+    return def.champ === false ? !this.solo : Unlocks.open(def);
+  }
+
+  // Why not, in the room a panel has.
+  lockText(def, wide) {
+    if (def.champ === false) return 'TWO PLAYERS ONLY';
+    const need = Unlocks.need(def), s = need > 1 ? 'S' : '';
+    if (!wide) return 'LOCKED: ' + need + ' MORE WIN' + s;
+    return Unlocks.wins() ? 'WIN ' + need + ' MORE CHAMPIONSHIP' + s + ' TO UNLOCK'
+      : need > 1 ? 'WIN ' + need + ' CHAMPIONSHIPS TO UNLOCK' : 'WIN A CHAMPIONSHIP TO UNLOCK';
+  }
+
   paintFor(i) {
     const def = CARS[this.slots[i].car];
     if (i === 1 && this.slots[0].car === this.slots[1].car) return def.altPaint;
@@ -422,7 +441,8 @@ class SetupScreen {
       if (dir && s.row === 2) { s.manual = !s.manual; Sfx.blip(); }
       if (m.fire) {
         if (s.row === 0) { s.edit = { text: Profiles.get(i).name, error: null }; Sfx.select(); }
-        else if (s.row < 3) { s.row++; Sfx.blip(); } else { s.ready = true; Sfx.select(); }
+        else if (s.row < 3) { s.row++; Sfx.blip(); } else if (!this.available(i)) Sfx.beep(150, 0.25);
+        else { s.ready = true; Sfx.select(); }
       }
     });
     Input.typing = this.slots.some(s => s.edit);
@@ -436,7 +456,7 @@ class SetupScreen {
         id: Profiles.get(i).id,
         name: Profiles.get(i).name,
       }));
-      Game.go(new StageScreen(new Championship(humans), 0));
+      Game.go(this.solo ? new StageScreen(new Championship(humans), 0) : new StageScreen(new Duel(humans), Game.duelStage || 0));
     }
   }
 
@@ -518,8 +538,9 @@ class SetupScreen {
 
   drawSlot(ctx, s, i, x0, pw) {
     const def = CARS[s.car], cx = x0 + pw / 2, wide = this.players === 1, phone = Input.phone && wide;
+    const open = this.available(i), locked = !Unlocks.open(def);
     UI.panel(ctx, x0 + 6, 28, pw - 12, SCREEN_H - 44);
-    UI.carImage(ctx, def, this.paintFor(i), cx, wide ? 150 : 140, 2, Math.sin(Game.time * 1.5) > 0.85 ? 1 : 0);
+    UI.carImage(ctx, def, this.paintFor(i), cx, wide ? 150 : 140, 2, Math.sin(Game.time * 1.5) > 0.85 && !locked ? 1 : 0, locked);
     const live = !s.ready && !s.edit;
     const name = s.edit ? s.edit.text + (UI.blink(true) ? '_' : ' ') : live && s.row === 0 ? '> ' + Profiles.get(i).name + ' <' : Profiles.get(i).name;
     // A plate keeps the name readable over the taller cars.
@@ -551,6 +572,7 @@ class SetupScreen {
     if (phone) {
       const [bx0, by0, bx1, by1] = this.boxes.start;
       if (s.edit) UI.text(ctx, s.edit.error || 'AUTOMATIC GEARS', cx, by0 + 9, 8, s.edit.error ? COL.bad : COL.dim);
+      else if (!open) UI.text(ctx, this.lockText(def, true), cx, by0 + 9, 8, COL.dim);
       else UI.button(ctx, bx0, by0, bx1 - bx0, by1 - by0, s.ready ? 'READY!' : 'START', null, true);
       return;
     }
@@ -562,6 +584,8 @@ class SetupScreen {
     const on = s.row === 3 || s.ready;
     if (s.edit) {
       UI.text(ctx, s.edit.error || 'ENTER/A OK · ESC/B BACK', cx, y, 8, s.edit.error ? COL.bad : COL.dim);
+    } else if (!open) {
+      UI.text(ctx, this.lockText(def, wide), cx, y, 8, on && UI.blink(true) ? COL.bad : COL.dim);
     } else if (!s.ready || UI.blink(true) || this.players === 1) {
       UI.text(ctx, s.ready ? label : on ? '> ' + label + ' <' : label, cx, y, 8, s.ready ? COL.good : on ? COL.title : COL.text);
     }
@@ -615,49 +639,105 @@ class Championship {
   }
 }
 
+// ---- two players (since 2.5.0) --------------------------------------------------
+// One race on a season of their choosing, just the two of them: no computer
+// cars, no records (the race log keeps the laps and driving time), and as
+// many rematches as they like, with the wins counted on the way.
+class Duel {
+  constructor(humans) {
+    this.humans = humans.map(h => ({ ...h, points: 0, alive: true, won: 0 }));
+    this.roster = [];
+    this.duel = true;
+    this.history = [];
+  }
+
+  get twoPlayer() { return true; }
+  alive() { return this.humans; }
+
+  record(rows, raceHumans) {
+    for (const r of rows) {
+      if (r.human < 0) continue;
+      const h = raceHumans[r.human];
+      h.lastPos = r.dnf ? null : r.pos;
+      if (r.pos === 1 && !r.dnf) h.won++;
+    }
+    this.history.push(rows);
+  }
+
+  // "P1 2 - 1 P2", once anybody has won.
+  score() {
+    const [a, b] = this.humans;
+    return a.won || b.won ? 'P1 ' + a.won + ' - ' + b.won + ' P2' : '';
+  }
+}
+
 // ---- stage intro ----------------------------------------------------------------
 class StageScreen {
   constructor(champ, stage) {
     this.champ = champ;
-    this.stage = stage;
-    this.season = SEASONS[stage];
-    const humans = champ.alive();
-    this.humans = humans;
-    this.race = new Race({ season: this.season, stage, humans, roster: champ.roster });
+    this.humans = champ.alive();
     this.view = FULL_VIEW();
     this.t = 0;
+    this.setStage(stage);
+  }
+
+  // Two players choose the season here (left/right); a championship has its order.
+  setStage(stage) {
+    this.stage = stage;
+    this.season = SEASONS[stage];
+    this.race = new Race({ season: this.season, stage, humans: this.humans, roster: this.champ.roster, duel: !!this.champ.duel });
+    if (this.champ.duel) Game.duelStage = stage;
   }
 
   enter() { Music.play(this.season.id); }
 
   update(dt) {
     this.t += dt;
-    let fire = false;
-    for (let i = 0; i < this.champ.humans.length; i++) fire = fire || Input.menu(i, true).fire;
+    let fire = false, back = false, dir = 0;
+    for (let i = 0; i < this.champ.humans.length; i++) {
+      const m = Input.menu(i, true);
+      fire = fire || m.fire;
+      back = back || m.back;
+      dir = dir || (m.right ? 1 : 0) - (m.left ? 1 : 0);
+    }
     fire = fire || Input.tapped();
-    if (this.t > 0.6 && fire) {
+    if (this.champ.duel && dir) {
+      this.setStage(U.mod(this.stage + dir, SEASONS.length));
+      Music.play(this.season.id);
+      Sfx.blip();
+    } else if (this.t > 0.6 && fire) {
       Sfx.select();
       Game.go(new RaceScreen(this.champ, this.race, this.humans));
+    } else if (back) {
+      Sfx.blip();
+      Game.go(this.champ.duel ? new SetupScreen(2) : new TitleScreen());
     }
-    if (Input.menu(0, true).back) Game.go(new TitleScreen());
   }
 
   draw(ctx) {
     const car = this.race.humans[0];
     Render.world(ctx, this.view, this.race, car, Game.time);
     const S = this.season, surf = SURFACES[S.surface];
-    UI.panel(ctx, 40, 40, SCREEN_W - 80, 170);
-    UI.text(ctx, 'STAGE ' + (this.stage + 1) + ' OF ' + SEASONS.length, SCREEN_W / 2, 52, 8, COL.dim);
+    const duel = !!this.champ.duel;
+    UI.panel(ctx, 40, 40, SCREEN_W - 80, duel ? 184 : 170);
+    UI.text(ctx, duel ? 'TWO PLAYERS' + (this.champ.score() ? '  ·  ' + this.champ.score() : '') : 'STAGE ' + (this.stage + 1) + ' OF ' + SEASONS.length,
+      SCREEN_W / 2, 52, 8, COL.dim);
     UI.text(ctx, S.name, SCREEN_W / 2, 66, 32, COL.title);
+    if (duel) {
+      UI.text(ctx, '◄', 64, 74, 16, COL.title, 'left');
+      UI.text(ctx, '►', SCREEN_W - 64, 74, 16, COL.title, 'right');
+    }
     UI.text(ctx, S.blurb, SCREEN_W / 2, 106, 8, COL.text);
     UI.text(ctx, 'SURFACE: ' + surf.name + (surf.wet ? '  ·  LOW GRIP' : ''), SCREEN_W / 2, 126, 8, surf.wet ? COL.hi : COL.text);
-    UI.text(ctx, LAPS + ' LAPS  ·  ' + FIELD_SIZE + ' CARS  ·  TOP ' + QUALIFY_POS + ' QUALIFY', SCREEN_W / 2, 142, 8, COL.text);
+    UI.text(ctx, duel ? LAPS + ' LAPS  ·  HEAD TO HEAD  ·  NO RECORDS' : LAPS + ' LAPS  ·  ' + FIELD_SIZE + ' CARS  ·  TOP ' + QUALIFY_POS + ' QUALIFY',
+      SCREEN_W / 2, 142, 8, COL.text);
     this.humans.forEach((h, i) => {
       const accel = surf.wet ? h.def.stats.accelWet : h.def.stats.accelDry;
       const line = (this.humans.length > 1 ? 'P' + (h.slot + 1) + ' ' : '') + h.def.short + '  ACCEL ' + accel + '/5' + (h.points ? '  ' + h.points + ' PTS' : '');
       UI.text(ctx, line, SCREEN_W / 2, 162 + i * 12, 8, COL.p[h.slot]);
     });
     if (UI.blink(this.t > 0.6)) UI.text(ctx, UI.fire('TO START'), SCREEN_W / 2, 190, 8, COL.title);
+    if (duel) UI.text(ctx, 'LEFT/RIGHT: ANOTHER SEASON  ·  ESC: CARS', SCREEN_W / 2, 208, 8, COL.dim);
   }
 }
 
@@ -897,6 +977,13 @@ class RaceScreen {
 // seconds driven, the laps completed); null before GO.
 function raceLog(race, car, h, place) {
   const season = race.season.id;
+  if (race.duel) {
+    // Two players: one part for the laps and the driving time (no records).
+    const time = car.finished ? car.finishTime : car.out ? car.outTime : race.time;
+    if (!(time > 0)) return null;
+    const laps = car.finished ? LAPS : Math.min(LAPS - 1, Math.floor(car.nextCp / 2));
+    return { duel: { season, car: h.def.id, place: car.finished ? place : null, time: +time.toFixed(2), laps, touch: !!car.touch } };
+  }
   if (car.finished) return { race: { season, car: h.def.id, place, time: +car.finishTime.toFixed(2), touch: !!car.touch } };
   const time = car.out ? car.outTime : race.time;
   if (!(time > 0)) return null;
@@ -911,7 +998,7 @@ function submitRecords(race, humans, done, { times = true, beacon = false } = {}
   humans.forEach((h, i) => {
     const car = race.humans[i], season = race.season.id, entries = [], touch = !!car.touch;
     if (touch) h.touch = true;   // any stage driven by touch marks the championship total
-    if (times || car.finished) {
+    if ((times || car.finished) && !race.duel) {
       if (isFinite(car.bestLap)) entries.push({ kind: 'lap', season, car: h.def.id, value: +car.bestLap.toFixed(2), touch });
       if (car.finished) entries.push({ kind: 'race', season, car: h.def.id, value: +car.finishTime.toFixed(2), touch });
     }
@@ -939,7 +1026,8 @@ class ResultsScreen {
     this.t += dt;
     if (this.t > 0.8 && Input.anyFire()) {
       Sfx.select();
-      Game.go(new StandingsScreen(this.champ, this.race.stage));
+      // Two players go back to the start for a rematch (or another season).
+      Game.go(this.champ.duel ? new StageScreen(this.champ, this.race.stage) : new StandingsScreen(this.champ, this.race.stage));
     }
   }
 
@@ -950,8 +1038,9 @@ class ResultsScreen {
     UI.text(ctx, 'POS', 22, top, 8, COL.dim, 'left');
     UI.text(ctx, 'DRIVER', 62, top, 8, COL.dim, 'left');
     UI.text(ctx, 'CAR', 222, top, 8, COL.dim, 'left');
+    const duel = !!this.champ.duel;
     UI.text(ctx, 'TIME', 392, top, 8, COL.dim, 'right');
-    UI.text(ctx, 'PTS', 458, top, 8, COL.dim, 'right');
+    if (!duel) UI.text(ctx, 'PTS', 458, top, 8, COL.dim, 'right');
     const shown = Math.min(this.rows.length, Math.floor(this.t * 30) + 1);
     for (let i = 0; i < shown; i++) {
       const r = this.rows[i], y = top + 12 + i * rowH;
@@ -962,11 +1051,17 @@ class ResultsScreen {
       UI.text(ctx, h ? h.name : r.name, 62, y, 8, c, 'left');
       UI.text(ctx, r.def.short, 222, y, 8, c, 'left');
       UI.text(ctx, r.dnf ? 'OUT' : U.formatTime(r.time), 392, y, 8, r.dnf ? COL.bad : c, 'right');
-      UI.text(ctx, r.points ? String(r.points) : '-', 458, y, 8, c, 'right');
+      if (!duel) UI.text(ctx, r.points ? String(r.points) : '-', 458, y, 8, c, 'right');
       if (i === QUALIFY_POS - 1) { ctx.fillStyle = COL.title; ctx.fillRect(16, y + rowH - 2, SCREEN_W - 32, 1); }
     }
     if (shown < this.rows.length) return;
     const y = SCREEN_H - 24;
+    if (duel) {
+      const first = this.rows[0], h = first.dnf ? null : this.humans[first.human];
+      UI.text(ctx, h ? 'P' + (h.slot + 1) + ' ' + h.name + ' WINS!' : 'NOBODY FINISHED', SCREEN_W / 2, y - 24, 16, h ? COL.p[h.slot] : COL.bad);
+      UI.text(ctx, this.champ.score(), SCREEN_W / 2, y + 2, 8, COL.text);
+      return;
+    }
     const lines = this.humans.map(h => {
       const car = this.race.humans[this.humans.indexOf(h)];
       const tag = this.humans.length > 1 ? 'P' + (h.slot + 1) + ' ' : '';
@@ -1049,8 +1144,12 @@ class EndScreen {
     this.follow = this.demo.cars[0];
     this.records = {};
     for (const h of champ.humans) {
-      Records.submit(h, [{ kind: 'champ', season: '', car: h.def.id, value: h.points, touch: !!h.touch }], res => { this.records[h.slot] = res[0]; });
+      const row = this.rows.find(r => r.human === h), touch = !!h.touch;
+      Records.submit(h, [{ kind: 'champ', season: '', car: h.def.id, value: h.points, touch }], res => { this.records[h.slot] = res[0]; },
+        { championship: { car: h.def.id, place: row.pos, points: h.points, completed, touch } });
     }
+    // A win opens the next car (since 2.5.0).
+    this.newCar = this.won ? Unlocks.win(champRow.human.id) : null;
   }
 
   enter() { Sfx.fanfare(this.won); Music.play('title'); }
@@ -1079,6 +1178,7 @@ class EndScreen {
       const h = this.rows[0].human;
       UI.text(ctx, h.name + ' · ' + h.def.maker + ' ' + h.def.model, cx, 96, 8, COL.p[h.slot]);
       UI.carImage(ctx, h.def, h.paint, cx, 196, 1.5, Math.sin(Game.time * 2) > 0 ? 1 : -1);
+      if (this.newCar && UI.blink(true)) UI.text(ctx, 'NEW CAR: ' + this.newCar.maker + ' ' + this.newCar.model, cx, 110, 8, COL.good);
     } else {
       UI.text(ctx, 'SEASON OVER', cx, 50, 32, COL.title);
       UI.text(ctx, 'CHAMPION: ' + this.rows[0].name + ' · ' + this.rows[0].def.short, cx, 96, 8, COL.text);

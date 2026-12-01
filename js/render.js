@@ -468,7 +468,7 @@ const Render = {
     this.text(ctx, tag + 'LAP', 6, 5, 8, label, 'left');
     this.text(ctx, race.lapOf(car) + '/' + LAPS, 6, 15, 8, value, 'left');
     this.text(ctx, 'POS', 74, 5, 8, label, 'left');
-    this.text(ctx, race.positionOf(car) + '/' + FIELD_SIZE, 74, 15, 8, value, 'left');
+    this.text(ctx, race.positionOf(car) + '/' + race.cars.length, 74, 15, 8, value, 'left');
 
     // Time remaining.
     const tl = Math.ceil(car.timeLeft);

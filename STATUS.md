@@ -5,10 +5,10 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.4.2 |
+| Version | v2.5.0 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.4.2 on 2026-12-01; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.5.0 on 2026-12-01; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -75,3 +75,16 @@ game's colours, light and dark). Checked in PHP 8.3 Docker and headless Chrome o
 the 29 Nov backup (with made-up races) and the live database (backed up first to
 `api/data/backups/records-2026-12-01-pre-v2.4.2.sqlite` and Filen): every tab, login, both
 deletes, desktop and phone widths.
+
+2.5.0 adds five cars (four won with championship wins, counted on the server with a head
+start for earlier champions; the Scoupe for two players) and makes two-player a head-to-head
+race with no computer cars or records. Balance on autopilot (85%, from the back): every won
+car qualifies on every stage (A610 ≈ Lotus, 300ZX a little behind, 968 best on snow, 348
+strongest); none beats the fastest existing lap or race, so `MIN_LAP`/`MIN_RACE` stand. The
+Scoupe's dry acceleration went to 2½ (with 1 it reached Autumn's first checkpoint with 0.1 s
+left). Tested in PHP 8.3 Docker on a copy of the live database (the head-start migration:
+6 of 8 players) and headless Chrome: the API cases (wins, refused wins, the Scoupe kept off the
+tables, two-player races, merges carrying wins), the Profile totals, activity and the Wrapped
+counting two-player laps, the car select (locked, two players only), the two-player stage
+card, race and results, the championship's end with a new car, and the admin. Needs a hand
+play-test.

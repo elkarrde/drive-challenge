@@ -18,9 +18,14 @@ const SEASON_ABOUT = [
     'spring' => 'Country lanes in the rain.',
     'summer' => 'A coastal highway: night on the first lap, dawn through the second, day on the last; dry tarmac.',
 ];
-const CAR_NAMES = ['lotus' => 'Lotus Esprit Turbo SE', 'evo' => 'Mitsubishi Lancer Evolution I', 'viper' => 'Dodge Viper RT/10'];
+const CAR_NAMES = ['lotus' => 'Lotus Esprit Turbo SE', 'evo' => 'Mitsubishi Lancer Evolution I', 'viper' => 'Dodge Viper RT/10',
+    'alpine' => 'Renault Alpine A610 Turbo', 'zx' => 'Nissan 300ZX Twin Turbo', 'porsche' => 'Porsche 968 Turbo S',
+    'ferrari' => 'Ferrari 348 tb', 'scoupe' => 'Hyundai Scoupe Turbo'];
 const BOARD_KINDS = ['lap' => 'Best lap', 'race' => 'Race'];
-const CARS = ['lotus', 'evo', 'viper'];
+const CARS = ['lotus', 'evo', 'viper', 'alpine', 'zx', 'porsche', 'ferrari', 'scoupe'];
+// The cars of the championship (and so of the records): all but the Scoupe,
+// which is for two players only (since 2.5.0; `champ: false` in js/data.js).
+const CHAMP_CARS = ['lotus', 'evo', 'viper', 'alpine', 'zx', 'porsche', 'ferrari'];
 const TOP = 10;
 const MAX_POINTS = 60;            // four stages × 15
 const NAME_MAX = 12;
@@ -139,6 +144,38 @@ function db(): PDO
         $db->exec('INSERT INTO times (version, kind, season, uuid, value, touch, created)
             SELECT version, kind, season, uuid, value, touch, created FROM records ORDER BY created, id');
     }
+    // Since 2.5.0: every one-player championship that ended (completed: all
+    // four stages raced; else knocked out), whose wins unlock cars (wins()).
+    $db->exec('CREATE TABLE IF NOT EXISTS championships (
+        id INTEGER PRIMARY KEY,
+        uuid TEXT NOT NULL,
+        car TEXT NOT NULL,
+        place INTEGER NOT NULL,        -- 1..FIELD_SIZE in the final standings
+        points INTEGER NOT NULL,
+        completed INTEGER NOT NULL,
+        touch INTEGER NOT NULL,
+        created TEXT NOT NULL)');
+    $db->exec('CREATE INDEX IF NOT EXISTS championships_uuid ON championships (uuid)');
+    // Two-player races (since 2.5.0, no computer cars, no records): kept for
+    // the laps and driving time only. place: 1 or 2, or null when not finished.
+    $db->exec('CREATE TABLE IF NOT EXISTS duels (
+        id INTEGER PRIMARY KEY,
+        uuid TEXT NOT NULL,
+        season TEXT NOT NULL,
+        car TEXT NOT NULL,
+        place INTEGER,
+        time REAL NOT NULL,            -- seconds driven since GO
+        laps INTEGER NOT NULL,         -- laps completed
+        touch INTEGER NOT NULL,
+        created TEXT NOT NULL)');
+    $db->exec('CREATE INDEX IF NOT EXISTS duels_uuid ON duels (uuid)');
+    // Everyone on a championship table before 2.5.0 starts with one win's car
+    // unlocked; filled once, when the table is made (that is, at the deploy).
+    $fresh = !$db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'head_start'")->fetchColumn();
+    $db->exec('CREATE TABLE IF NOT EXISTS head_start (uuid TEXT PRIMARY KEY, created TEXT NOT NULL)');
+    if ($fresh) {
+        $db->exec("INSERT OR IGNORE INTO head_start (uuid, created) SELECT uuid, MIN(created) FROM times WHERE kind = 'champ' GROUP BY uuid");
+    }
     return $db;
 }
 
@@ -186,7 +223,7 @@ function entry_problem(array $e): ?string
     $season = $e['season'] ?? '';
     $car = $e['car'] ?? null;
     $value = $e['value'] ?? null;
-    if (!in_array($car, CARS, true)) return 'unknown car';
+    if (!in_array($car, CHAMP_CARS, true)) return 'unknown car';
     if (!is_int($value) && !is_float($value)) return 'bad value';
     if ($kind === 'champ') {
         if ($season !== '') return 'bad season';
@@ -289,8 +326,10 @@ function merge_player(PDO $db, string $from, string $to, string $kind, string $s
                 WHERE excluded.value $cmp records.value")->execute([$to, $from]);
         }
         $db->prepare('DELETE FROM records WHERE uuid = ?')->execute([$from]);
-        // The race log goes along whole.
-        foreach (['races', 'unfinished', 'times'] as $t) $db->prepare("UPDATE $t SET uuid = ? WHERE uuid = ?")->execute([$to, $from]);
+        // The race log goes along whole, and the championships with it.
+        foreach (['races', 'unfinished', 'times', 'championships', 'duels'] as $t) $db->prepare("UPDATE $t SET uuid = ? WHERE uuid = ?")->execute([$to, $from]);
+        $db->prepare('INSERT OR IGNORE INTO head_start (uuid, created) SELECT ?, created FROM head_start WHERE uuid = ?')->execute([$to, $from]);
+        $db->prepare('DELETE FROM head_start WHERE uuid = ?')->execute([$from]);
         // The name: $to's, or $from's for a $to new here.
         $q = $db->prepare('SELECT * FROM players WHERE uuid = ?');
         $q->execute([$from]);
@@ -345,8 +384,9 @@ function player_profile(PDO $db, string $uuid, int $recentN = 10): ?array
         FROM races WHERE uuid = ? GROUP BY season');
     $q->execute([$uuid]);
     $raced = array_column($q->fetchAll(), null, 'season');
-    $q = $db->prepare('SELECT season, MAX(created) AS last FROM unfinished WHERE uuid = ? GROUP BY season');
-    $q->execute([$uuid]);
+    $q = $db->prepare('SELECT season, MAX(created) AS last FROM (SELECT season, created FROM unfinished WHERE uuid = ?
+        UNION ALL SELECT season, created FROM duels WHERE uuid = ?) GROUP BY season');
+    $q->execute([$uuid, $uuid]);
     $tried = array_column($q->fetchAll(), 'last', 'season');
     $driven = driving($db, $uuid);
     $tracks = [];
@@ -426,7 +466,7 @@ function race_problem($r): ?string
     $season = $r['season'] ?? null;
     $time = $r['time'] ?? null;
     if (!is_string($season) || !in_array($season, SEASONS, true)) return 'unknown season';
-    if (!in_array($r['car'] ?? null, CARS, true)) return 'unknown car';
+    if (!in_array($r['car'] ?? null, CHAMP_CARS, true)) return 'unknown car';
     if (!is_int($time) && !is_float($time)) return 'bad time';
     if ($time < MIN_RACE[$season] || $time > MAX_TIME) return 'impossible time';
     if (!is_int($r['place'] ?? null) || $r['place'] < 1 || $r['place'] > FIELD_SIZE) return 'bad place';
@@ -442,7 +482,7 @@ function unfinished_problem($u): ?string
     $time = $u['time'] ?? null;
     $laps = $u['laps'] ?? null;
     if (!is_string($season) || !in_array($season, SEASONS, true)) return 'unknown season';
-    if (!in_array($u['car'] ?? null, CARS, true)) return 'unknown car';
+    if (!in_array($u['car'] ?? null, CHAMP_CARS, true)) return 'unknown car';
     if ((!is_int($time) && !is_float($time)) || $time <= 0 || $time > MAX_TIME) return 'bad time';
     if (!is_int($laps) || $laps < 0 || $laps >= LAPS) return 'bad laps';
     if ($time < $laps * MIN_LAP[$season]) return 'impossible time';
@@ -461,13 +501,69 @@ function add_unfinished(PDO $db, string $uuid, array $u, string $stamp): void
         ->execute([$uuid, $u['season'], $u['car'], round((float)$u['time'], 2), $u['laps'], $stamp]);
 }
 
+// Why a championship's end can't be logged, or null when it can (since
+// 2.5.0): {car, place, points, completed, touch?}, one player's.
+function championship_problem($c): ?string
+{
+    if (!is_array($c)) return 'not a championship';
+    $place = $c['place'] ?? null;
+    $points = $c['points'] ?? null;
+    if (!in_array($c['car'] ?? null, CHAMP_CARS, true)) return 'unknown car';
+    if (!is_int($place) || $place < 1 || $place > FIELD_SIZE) return 'bad place';
+    if (!is_int($points) || $points < 0 || $points > MAX_POINTS) return 'bad points';
+    if (!is_bool($c['completed'] ?? null)) return 'bad completed';
+    // Winning takes all four stages, and at least a race win's worth.
+    if ($place === 1 && (!$c['completed'] || $points < 15)) return 'impossible win';
+    return null;
+}
+
+function add_championship(PDO $db, string $uuid, array $c, string $stamp): void
+{
+    $db->prepare('INSERT INTO championships (uuid, car, place, points, completed, touch, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$uuid, $c['car'], $c['place'], $c['points'], $c['completed'] ? 1 : 0, ($c['touch'] ?? false) === true ? 1 : 0, $stamp]);
+}
+
+// Championships a player won (one-player, all four stages), plus one for a
+// head start: how many cars they have unlocked (js/data.js `unlock`).
+function wins(PDO $db, string $uuid): int
+{
+    $q = $db->prepare('SELECT (SELECT COUNT(*) FROM championships WHERE uuid = ? AND place = 1 AND completed = 1)
+        + (SELECT COUNT(*) FROM head_start WHERE uuid = ?)');
+    $q->execute([$uuid, $uuid]);
+    return (int)$q->fetchColumn();
+}
+
+// Why a two-player race can't be logged, or null when it can (since 2.5.0):
+// {season, car, place (1, 2 or null: not finished), time, laps, touch?}.
+function duel_problem($d): ?string
+{
+    if (!is_array($d)) return 'not a race';
+    $season = $d['season'] ?? null;
+    $time = $d['time'] ?? null;
+    $laps = $d['laps'] ?? null;
+    $place = $d['place'] ?? null;
+    if (!is_string($season) || !in_array($season, SEASONS, true)) return 'unknown season';
+    if (!in_array($d['car'] ?? null, CARS, true)) return 'unknown car';
+    if ((!is_int($time) && !is_float($time)) || $time <= 0 || $time > MAX_TIME) return 'bad time';
+    if (!is_int($laps) || $laps < 0 || $laps > LAPS) return 'bad laps';
+    if ($place !== null && (!in_array($place, [1, 2], true) || $laps !== LAPS)) return 'bad place';
+    if ($time < $laps * MIN_LAP[$season]) return 'impossible time';
+    return null;
+}
+
+function add_duel(PDO $db, string $uuid, array $d, string $stamp): void
+{
+    $db->prepare('INSERT INTO duels (uuid, season, car, place, time, laps, touch, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$uuid, $d['season'], $d['car'], $d['place'], round((float)$d['time'], 2), $d['laps'], ($d['touch'] ?? false) === true ? 1 : 0, $stamp]);
+}
+
 // A player's laps and driving time per season, races finished or not, and
 // with $since and $until (UTC 'Y-m-d H:i:s') only those between them.
 // [season => ['laps' => int, 'time' => seconds]].
 function driving(PDO $db, string $uuid, ?string $since = null, ?string $until = null): array
 {
     $out = [];
-    foreach (['races', 'unfinished'] as $table) {
+    foreach (['races', 'unfinished', 'duels'] as $table) {
         $q = $db->prepare("SELECT season, COALESCE(SUM(laps), 0) AS laps, COALESCE(SUM(time), 0) AS time FROM $table WHERE uuid = ?"
             . ($since === null ? '' : ' AND created >= ? AND created < ?') . ' GROUP BY season');
         $q->execute($since === null ? [$uuid] : [$uuid, $since, $until]);
@@ -572,15 +668,24 @@ function activity(PDO $db, int $now, ?string $season = null, ?string $since = nu
             $per[$r['season']]['laps'] = ($per[$r['season']]['laps'] ?? 0) + (int)$r['laps'];
             $per[$r['season']]['time'] = ($per[$r['season']]['time'] ?? 0.0) + (float)$r['time'];
         }
+        // Two-player races (since 2.5.0): laps and driving time only.
+        $q = $db->prepare("SELECT season, COALESCE(SUM(laps), 0) AS laps, SUM(time) AS time FROM duels
+            WHERE created >= ? AND created <= ?$only GROUP BY season");
+        $q->execute($args);
+        foreach ($q->fetchAll() as $r) {
+            $per[$r['season']]['laps'] = ($per[$r['season']]['laps'] ?? 0) + (int)$r['laps'];
+            $per[$r['season']]['time'] = ($per[$r['season']]['time'] ?? 0.0) + (float)$r['time'];
+        }
         // Drivers per season, and over the whole game (one driver on two seasons is one).
         $who = "SELECT season, uuid FROM races WHERE created >= ? AND created <= ?$only
             UNION SELECT season, uuid FROM unfinished WHERE created >= ? AND created <= ?$only
+            UNION SELECT season, uuid FROM duels WHERE created >= ? AND created <= ?$only
             UNION SELECT season, uuid FROM times WHERE kind <> 'champ' AND created >= ? AND created <= ?$only";
         $q = $db->prepare("SELECT season, COUNT(DISTINCT uuid) AS n FROM ($who) GROUP BY season");
-        $q->execute(array_merge($args, $args, $args));
+        $q->execute(array_merge($args, $args, $args, $args));
         foreach ($q->fetchAll() as $r) $per[$r['season']]['drivers'] = (int)$r['n'];
         $q = $db->prepare("SELECT COUNT(DISTINCT uuid) FROM ($who)");
-        $q->execute(array_merge($args, $args, $args));
+        $q->execute(array_merge($args, $args, $args, $args));
         $all = ['drivers' => (int)$q->fetchColumn()] + $blank + ['hours' => 0.0];
         $all['from'] = $start === null ? null : $start->format($key === 'last_7_days' ? 'Y-m-d H:i' : 'Y-m-d');
         $time = 0.0;

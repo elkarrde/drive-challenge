@@ -1,1 +1,1 @@
-A browser racing game in the style of Lotus III: The Ultimate Challenge — a pseudo-3D four-season championship for a Lotus Esprit Turbo, Lancer Evo I and Dodge Viper RT/10, for one player or two on a split screen.
+A browser racing game in the style of Lotus III: The Ultimate Challenge — a pseudo-3D four-season championship for a Lotus Esprit Turbo, Lancer Evo I and Dodge Viper RT/10 (and, won one championship at a time, an Alpine A610, a 300ZX, a Porsche 968 and a Ferrari 348), and head-to-head races for two players on a split screen.

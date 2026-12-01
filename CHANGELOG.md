@@ -4,6 +4,25 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.5.0 — 2026-12-01
+
+- Five more cars, drawn from photos of the real ones: the Renault Alpine A610 Turbo, the
+  Nissan 300ZX Twin Turbo, the Porsche 968 Turbo S and the Ferrari 348 tb are won, one with
+  each championship you win (in that order), and the Hyundai Scoupe Turbo, the slowest car
+  there is but nimble in the wet, is for two players. Locked cars show as silhouettes on the
+  car select, with how many wins they take; the computer drivers race them all along.
+- The wins are counted on the server, so the cars follow you to every device you link on
+  the Profile page. Anyone with a championship total from before this version starts with
+  the A610.
+- Two players now race head to head: one race on the season of your choice (left and right
+  on the stage card), just the two of you, no computer cars and no records; then a rematch
+  or another season, with the wins counted. Their laps and driving time count on the
+  Profile page.
+- The Lotus, the Evo and the Viper, redrawn a little from photos: the Lotus's tall wing and
+  amber lamps, the Evo without the rally mud flaps, the Viper's amber lamps.
+- The admin shows championships won, cars unlocked and the two-player races.
+- Records are kept.
+
 ## 2.4.2 — 2026-12-01
 
 - A new look for the records admin (`api/admin.php`), in the title screen's colours with a

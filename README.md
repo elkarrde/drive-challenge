@@ -1,8 +1,9 @@
 # Drive Challenge
 
-A pseudo-3D arcade racer in the spirit of *Lotus III: The Ultimate Challenge*. Pick one
-of three early-'90s cars and race a four-stage championship through the seasons against
-19 computer drivers, alone or with a friend on a split screen.
+A pseudo-3D arcade racer in the spirit of *Lotus III: The Ultimate Challenge*. Pick an
+early-'90s car and race a four-stage championship through the seasons against 19 computer
+drivers, winning a new car with each championship, or race a friend head to head on a
+split screen.
 
 Plain HTML5 canvas and JavaScript — no build step, no dependencies, no image or sound
 files (just one bundled font). All art is drawn in code and all sound is synthesised with Web Audio, including a chiptune
@@ -79,6 +80,17 @@ Run as a static site (or from `file://`), the game works without records.
 | Lotus Esprit Turbo SE | 4 | 3½ | 3½ | 4 | 3 |
 | Mitsubishi Lancer Evolution I | 2 | 5 | 5 | 4 | 5 |
 | Dodge Viper RT/10 | 5 | 2 | 3½ | 5 | 1 |
+| Renault Alpine A610 Turbo¹ | 4 | 3½ | 3 | 4 | 3½ |
+| Nissan 300ZX Twin Turbo² | 4 | 3 | 3 | 4½ | 3½ |
+| Porsche 968 Turbo S³ | 3½ | 4 | 4 | 4 | 3 |
+| Ferrari 348 tb⁴ | 4½ | 3½ | 3½ | 3½ | 2½ |
+| Hyundai Scoupe Turbo⁵ | 1 | 3½ | 4 | 2½ | 1 |
+
+¹–⁴ Won: each championship you win unlocks the next one (in this order). The server counts
+the wins, so the cars follow you to every device you link on the Profile page; anyone with a
+championship total from before 2.5.0 starts with the A610. Locked cars show as silhouettes.
+Until then the computer drivers race them anyway.
+⁵ Two players only: the slowest car there is, but nimble in the wet.
 
 Cornering decides how much speed a car loses — and how far it drifts wide — whenever it
 isn't driving straight. Each car can run an automatic or a manual gearbox; manual shifts
@@ -102,8 +114,13 @@ The computer drivers are a little more careful there too, and the clock allows f
 Each race is three laps from the back of a 20-car grid. A checkpoint every half lap adds
 time to the clock; run out and you're out of the race, but you can retry it (as often as
 you like) or give up. Finish in the top 10 to score
-points (15-12-10-8-6-5-4-3-2-1) and go through to the next stage. In a two-player game the
-championship goes on as long as either player qualifies.
+points (15-12-10-8-6-5-4-3-2-1) and go through to the next stage.
+
+## Two players
+
+Two players race head to head on a split screen: one race on the season of your choice
+(left and right on the stage card), just the two of you, with no computer cars and no
+records. Then a rematch, or another season; the wins are counted as you go.
 
 ## Controls
 

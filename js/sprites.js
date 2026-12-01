@@ -308,46 +308,67 @@ function paintBanner(c, w, h, label, bg, fg, checkered) {
 // brake lights. Each model has its own silhouette.
 const CAR_ART = {
   lotus: { px: [96, 50] },
-  evo: { px: [88, 62] },
+  evo: { px: [88, 58] },
   viper: { px: [100, 48] },
+  alpine: { px: [94, 50] },
+  zx: { px: [100, 48] },
+  porsche: { px: [92, 52] },
+  ferrari: { px: [96, 46] },
+  scoupe: { px: [82, 54] },
 };
 
 // Rear light boxes [x, y, w, h] for a sprite of width w; also drawn on their
 // own at night (Sprites.carLights), on top of the darkened car.
 const CAR_LIGHTS = {
-  lotus: w => [[8, 25, 22, 6], [w - 30, 25, 22, 6]],
+  lotus: w => [[9, 25, 19, 5], [w - 28, 25, 19, 5]],
   evo: w => [[4, 32, 24, 6], [w - 28, 32, 24, 6]],
   viper: w => [[6, 27, 26, 4], [w - 32, 27, 26, 4]],
+  alpine: w => [[9, 26, 20, 7], [w - 29, 26, 20, 7]],
+  zx: w => [[7, 24, 26, 4], [w - 33, 24, 26, 4]],
+  porsche: w => [[8, 28, 22, 6], [w - 30, 28, 22, 6]],
+  ferrari: w => [[8, 22, 26, 7], [w - 34, 22, 26, 7]],
+  scoupe: w => [[4, 30, 21, 6], [w - 25, 30, 21, 6]],
 };
 const OVAL_LIGHTS = { viper: true };
 
+const AMBER = '#e88a1a', GLASS = '#1a222c', PLATE = '#f0ece0', PIPE = '#5e5e5e', BLACK = '#141414';
+
 const CarPainters = {
+  // Esprit Turbo SE: the wing on struts across the rear window, a full-width band of lamps
+  // (amber outside) around a black panel with the plate, one pipe on the right.
   lotus(c, w, h, paint, pose, brake) {
     const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.3), p = pose * 3;
     paintWheels(c, w, h, 16, 12, 4);
     Px.rect(c, 2, 30, w - 4, 13, dark);                       // lower body
     Px.trap(c, 20, 6, w - 6, 34, 3, w - 3, paint);             // main body
-    Px.rect(c, 5 + p * 0.3, 20, w - 10, 2, light);            // deck highlight
-    Px.trap(c, 5, 30 + p, w - 30 + p, 20, 18 + p * 0.6, w - 18 + p * 0.6, paint); // cabin
-    Px.trap(c, 7, 33 + p, w - 33 + p, 18, 22 + p * 0.6, w - 22 + p * 0.6, '#1a222c'); // glass
-    for (let y = 10; y < 18; y += 3) Px.rect(c, 24 + p * 0.6, y, w - 48, 1, dark);        // louvres
-    Px.rect(c, 33 + p, 7, w - 66, 1, '#5a7088');
-    Px.rect(c, 8 + p * 0.5, 17, w - 16, 3, dark);             // rear spoiler
-    Px.rect(c, 8 + p * 0.5, 17, w - 16, 1, light);
+    Px.trap(c, 8, 30 + p, w - 30 + p, 20, 18 + p * 0.6, w - 18 + p * 0.6, paint); // cabin
+    Px.trap(c, 10, 33 + p, w - 33 + p, 19, 22 + p * 0.6, w - 22 + p * 0.6, GLASS);
+    Px.rect(c, 5 + p * 0.3, 20, w - 10, 1, light);            // deck edge
+    // The wing crosses the rear window a quarter of the way down from the roof.
+    Px.rect(c, 18 + p * 0.6, 13, 2, 8, dark);                 // wing struts
+    Px.rect(c, w - 20 + p * 0.6, 13, 2, 8, dark);
+    Px.rect(c, 13 + p * 0.6, 10, w - 26, 3, paint);           // the wing
+    Px.rect(c, 13 + p * 0.6, 10, w - 26, 1, light);
+    Px.rect(c, 13 + p * 0.6, 12, w - 26, 1, dark);
+    Px.rect(c, 4, 24, w - 8, 7, BLACK);                       // the band
+    Px.rect(c, 4, 25, 5, 5, AMBER);
+    Px.rect(c, w - 9, 25, 5, 5, AMBER);
     paintLights(c, CAR_LIGHTS.lotus(w), brake);
-    Px.rect(c, 10, 38, w - 20, 6, '#161616');                 // diffuser
-    Px.rect(c, w / 2 - 8, 32, 16, 5, '#f0e8a0');               // plate
-    Px.rect(c, w / 2 - 14, 41, 4, 3, '#555');                 // twin pipes
-    Px.rect(c, w / 2 + 10, 41, 4, 3, '#555');
+    Px.rect(c, w / 2 - 10, 25, 20, 5, PLATE);
+    Px.rect(c, w / 2 - 4, 22, 8, 1, '#d8d8d8');                // LOTUS
+    Px.rect(c, 10, 38, w - 20, 5, '#161616');                 // diffuser
+    Px.rect(c, w - 27, 40, 5, 3, PIPE);
   },
+  // Lancer Evolution I: a saloon's boot, the big wing on uprights, wide red
+  // lamps either side of a dark panel with the plate, twin pipes on the left.
   evo(c, w, h, paint, pose, brake) {
     const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.3), p = pose * 3;
     paintWheels(c, w, h, 14, 13, 4);
-    Px.rect(c, 2, 30, w - 4, 20, paint);                      // body
-    Px.rect(c, 2, 44, w - 4, 8, dark);                        // bumper
-    Px.rect(c, 6, 50, w - 12, 3, '#151515');
+    Px.rect(c, 2, 30, w - 4, 18, paint);                      // body
+    Px.rect(c, 2, 42, w - 4, 6, dark);                        // bumper
+    Px.rect(c, 6, 47, w - 12, 2, '#151515');
     Px.trap(c, 4, 22 + p, w - 22 + p, 29, 9 + p * 0.5, w - 9 + p * 0.5, paint);   // cabin
-    Px.trap(c, 7, 25 + p, w - 25 + p, 27, 14 + p * 0.5, w - 14 + p * 0.5, '#1a222c'); // glass
+    Px.trap(c, 7, 25 + p, w - 25 + p, 27, 14 + p * 0.5, w - 14 + p * 0.5, GLASS);
     Px.rect(c, 26 + p, 9, w - 52, 1, '#5a7088');
     Px.rect(c, 4, 27, w - 8, 3, light);                       // boot lid
     Px.rect(c, 16 + p * 0.4, 19, 3, 9, dark);                 // wing uprights
@@ -355,40 +376,155 @@ const CarPainters = {
     Px.rect(c, 3 + p * 0.4, 15, w - 6, 4, paint);             // big rear wing
     Px.rect(c, 3 + p * 0.4, 18, w - 6, 1, dark);
     Px.rect(c, 3 + p * 0.4, 15, w - 6, 1, light);
+    Px.rect(c, 28, 32, w - 56, 7, '#2a2a2a');                 // panel between the lamps
     paintLights(c, CAR_LIGHTS.evo(w), brake);
-    Px.rect(c, 4, 32, 6, 6, '#e89020');                       // amber inners
-    Px.rect(c, w - 10, 32, 6, 6, '#e89020');
-    Px.rect(c, w / 2 - 8, 39, 16, 5, '#f0f0f0');               // plate
-    Px.rect(c, 6, 39, 18, 2, '#c81818');                       // rally decals
-    Px.rect(c, w - 24, 39, 18, 2, '#c81818');
-    Px.rect(c, w - 22, 50, 4, 3, '#666');                     // exhaust
-    // Mud flaps hanging behind the rear wheels.
-    Px.rect(c, 5, h - 11, 12, 9, '#c01818');
-    Px.rect(c, w - 17, h - 11, 12, 9, '#c01818');
-    Px.rect(c, 5, h - 11, 12, 1, '#801010');
-    Px.rect(c, w - 17, h - 11, 12, 1, '#801010');
+    Px.rect(c, w / 2 - 8, 33, 16, 5, PLATE);
+    Px.rect(c, w - 22, 30, 12, 1, '#9a9a9a');                 // LANCER GSR
+    Px.rect(c, 21, 47, 4, 3, PIPE);                           // twin pipes
+    Px.rect(c, 26, 47, 4, 3, PIPE);
   },
+  // Viper RT/10: a roadster (no roof), the big rear haunches, oval lamps
+  // over small amber ones.
   viper(c, w, h, paint, pose, brake) {
     const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.28), p = pose * 3;
     paintWheels(c, w, h, 20, 12, 3);
-    // Windscreen frame seen from behind (it is a roadster – no roof).
-    Px.trap(c, 4, 30 + p, w - 30 + p, 20, 24 + p * 0.6, w - 24 + p * 0.6, '#2a2a2a');
+    Px.trap(c, 4, 30 + p, w - 30 + p, 20, 24 + p * 0.6, w - 24 + p * 0.6, '#2a2a2a'); // windscreen frame
     Px.trap(c, 5, 32 + p, w - 32 + p, 19, 26 + p * 0.6, w - 26 + p * 0.6, '#9cc0d8');
     Px.disc(c, 40 + p * 0.7, 14, 4, '#3a2618');               // driver
     Px.rect(c, 36 + p * 0.7, 18, 9, 3, '#1a1a1a');
     Px.rect(c, w - 44 + p * 0.7, 13, 7, 7, '#2a2a2a');         // passenger headrest
     Px.trap(c, 16, 26 + p * 0.5, w - 26 + p * 0.5, 20, 22 + p * 0.5, w - 22 + p * 0.5, '#2e2e2e'); // sports bar
-    // Body with the big rear haunches.
     Px.rect(c, 1, 24, w - 2, 18, paint);
     Px.ellipse(c, 18, 24, 17, 6, paint);
     Px.ellipse(c, w - 18, 24, 17, 6, paint);
     Px.rect(c, 30, 21, w - 60, 3, dark);                      // tonneau / deck
     Px.ellipse(c, 16, 21, 9, 2, light);
     Px.ellipse(c, w - 16, 21, 9, 2, light);
-    Px.rect(c, 1, 36, w - 2, 6, dark);
+    Px.rect(c, 1, 37, w - 2, 5, dark);
     paintLights(c, CAR_LIGHTS.viper(w), brake, true);
-    Px.rect(c, w / 2 - 8, 30, 16, 5, '#f0e8a0');               // plate
-    Px.rect(c, 10, 38, w - 20, 5, '#141414');                  // diffuser
+    Px.rect(c, 9, 33, 20, 2, AMBER);
+    Px.rect(c, w - 29, 33, 20, 2, AMBER);
+    Px.rect(c, w / 2 - 8, 30, 16, 5, PLATE);
+    Px.rect(c, 10, 39, w - 20, 4, '#141414');                  // diffuser
+  },
+  // A610: a tall glass hatch under a lip spoiler, lamps either side of a
+  // black slatted panel with ALPINE on it, a pipe each side.
+  alpine(c, w, h, paint, pose, brake) {
+    const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.3), p = pose * 3;
+    paintWheels(c, w, h, 15, 12, 4);
+    Px.trap(c, 3, 26 + p, w - 26 + p, 6, 24 + p, w - 24 + p, paint);   // roof edge
+    Px.trap(c, 6, 24 + p, w - 24 + p, 20, 10 + p * 0.6, w - 10 + p * 0.6, GLASS); // glass hatch
+    Px.rect(c, 30 + p * 0.8, 9, w - 60, 1, '#5a7088');
+    Px.rect(c, 3, 22, w - 6, 21, paint);                      // body
+    Px.rect(c, 5 + p * 0.4, 18, w - 10, 4, paint);            // lip spoiler
+    Px.rect(c, 5 + p * 0.4, 18, w - 10, 1, light);
+    Px.rect(c, 5 + p * 0.4, 21, w - 10, 1, dark);
+    Px.rect(c, 4, 26, 5, 7, AMBER);
+    Px.rect(c, w - 9, 26, 5, 7, AMBER);
+    paintLights(c, CAR_LIGHTS.alpine(w), brake);
+    Px.rect(c, 29, 26, w - 58, 7, BLACK);                     // the slatted panel
+    for (let y = 27; y < 33; y += 2) Px.rect(c, 30, y, w - 60, 1, '#3a3a3a');
+    Px.rect(c, w / 2 - 7, 29, 14, 1, '#e8e8e8');               // ALPINE
+    Px.rect(c, w / 2 - 10, 35, 20, 5, PLATE);
+    Px.rect(c, 3, 40, w - 6, 3, dark);
+    Px.rect(c, 18, 42, 5, 3, PIPE);
+    Px.rect(c, w - 23, 42, 5, 3, PIPE);
+  },
+  // 300ZX: wide and flat, a glass hatch with a small brake lamp, a full-width
+  // black bar with red lamps over amber, 300ZX in the middle, four pipes.
+  zx(c, w, h, paint, pose, brake) {
+    const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.25), p = pose * 3;
+    paintWheels(c, w, h, 17, 11, 5);
+    Px.trap(c, 3, 30 + p, w - 30 + p, 6, 28 + p, w - 28 + p, paint);   // roof edge
+    Px.trap(c, 6, 28 + p, w - 28 + p, 17, 14 + p * 0.6, w - 14 + p * 0.6, GLASS);
+    Px.rect(c, w / 2 - 6 + p, 7, 12, 1, brake ? '#ff5a40' : '#a01010');   // high brake lamp
+    Px.trap(c, 17, 6, w - 6, 23, 2, w - 2, paint);             // shoulders
+    Px.rect(c, 6 + p * 0.4, 17, w - 12, 1, light);            // spoiler edge
+    Px.rect(c, 2, 23, w - 4, 17, paint);                      // body
+    Px.rect(c, 4, 23, w - 8, 8, BLACK);                       // the bar
+    paintLights(c, CAR_LIGHTS.zx(w), brake);
+    Px.rect(c, 7, 28, 26, 2, AMBER);
+    Px.rect(c, w - 33, 28, 26, 2, AMBER);
+    Px.rect(c, 36, 25, 5, 4, '#4a4a4a');
+    Px.rect(c, w - 41, 25, 5, 4, '#4a4a4a');
+    Px.rect(c, w / 2 - 6, 26, 12, 1, '#b8b8b8');               // 300ZX
+    Px.rect(c, w / 2 - 9, 33, 18, 5, PLATE);
+    Px.rect(c, 2, 38, w - 4, 2, dark);
+    for (const x of [15, 20, w - 24, w - 19]) Px.rect(c, x, 39, 4, 3, PIPE);
+  },
+  // 968 Turbo S: a round glass hatch with the wing across it, two separate
+  // lamps with PORSCHE between them on the body, twin pipes on the left.
+  porsche(c, w, h, paint, pose, brake) {
+    const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.3), p = pose * 3;
+    paintWheels(c, w, h, 15, 12, 4);
+    Px.trap(c, 4, 28 + p, w - 28 + p, 7, 25 + p, w - 25 + p, paint);   // roof edge
+    Px.trap(c, 7, 25 + p, w - 25 + p, 24, 12 + p * 0.6, w - 12 + p * 0.6, GLASS); // glass hatch
+    Px.rect(c, 34 + p * 0.8, 11, w - 68, 1, '#5a7088');
+    Px.rect(c, 3, 20, 4, 3, paint);                           // mirrors
+    Px.rect(c, w - 7, 20, 4, 3, paint);
+    Px.trap(c, 22, 8, w - 8, 28, 2, w - 2, paint);             // shoulders
+    Px.rect(c, 12 + p * 0.6, 17, w - 24, 3, paint);           // the wing on the glass
+    Px.rect(c, 12 + p * 0.6, 17, w - 24, 1, light);
+    Px.rect(c, 12 + p * 0.6, 19, w - 24, 1, dark);
+    Px.rect(c, 2, 28, w - 4, 14, paint);                      // body
+    Px.rect(c, 8, 22, w - 16, 1, light);
+    paintLights(c, CAR_LIGHTS.porsche(w), brake);
+    Px.rect(c, 9, 32, 20, 1, AMBER);
+    Px.rect(c, w - 29, 32, 20, 1, AMBER);
+    for (let x = 33; x < w - 34; x += 3) Px.rect(c, x, 30, 2, 2, dark);   // PORSCHE
+    Px.rect(c, w / 2 - 4, 25, 8, 1, dark);                     // turbo S
+    Px.rect(c, w / 2 - 10, 35, 20, 5, PLATE);
+    Px.rect(c, 2, 41, w - 4, 3, dark);
+    Px.rect(c, 13, 43, 4, 3, PIPE);
+    Px.rect(c, 18, 43, 4, 3, PIPE);
+  },
+  // 348 tb: low and wide, a small upright rear window between the buttresses,
+  // the lamps behind full-width black slats, the horse in the middle, two
+  // double pipes.
+  ferrari(c, w, h, paint, pose, brake) {
+    const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.3), p = pose * 3;
+    paintWheels(c, w, h, 16, 11, 4);
+    Px.trap(c, 3, 32 + p, w - 32 + p, 13, 24 + p * 0.7, w - 24 + p * 0.7, paint); // roof and buttresses
+    Px.trap(c, 5, 35 + p, w - 35 + p, 11, 31 + p * 0.7, w - 31 + p * 0.7, GLASS); // rear window
+    Px.trap(c, 12, 12, w - 12, 20, 4, w - 4, paint);           // engine deck
+    Px.rect(c, 30 + p * 0.7, 13, w - 60, 4, dark);            // the deck between the buttresses
+    Px.rect(c, 3, 20, w - 6, 18, paint);                      // body
+    Px.rect(c, 6, 20, w - 12, 1, light);
+    Px.rect(c, 5, 21, w - 10, 9, BLACK);
+    paintLights(c, CAR_LIGHTS.ferrari(w), brake);
+    Px.rect(c, w / 2 - 14, 23, 5, 5, '#8a8a8a');               // reversing lamps
+    Px.rect(c, w / 2 + 9, 23, 5, 5, '#8a8a8a');
+    for (let y = 22; y < 30; y += 2) Px.rect(c, 5, y, w - 10, 1, BLACK);   // the slats
+    Px.rect(c, w / 2 - 1, 23, 3, 5, '#c8c8c8');                // the horse
+    Px.rect(c, w - 22, 18, 7, 1, '#c8c8c8');                   // 348 tb
+    Px.rect(c, w / 2 - 9, 31, 18, 5, PLATE);
+    Px.rect(c, 3, 35, w - 6, 3, dark);
+    Px.rect(c, 28, 37, w - 56, 3, '#4a4a4a');                  // diffuser
+    for (const x of [13, 18, w - 22, w - 17]) Px.rect(c, x, 37, 4, 3, PIPE);
+  },
+  // Scoupe: small and narrow, a boot with a spoiler, lamps either side of a
+  // recessed plate, twin pipes on the left.
+  scoupe(c, w, h, paint, pose, brake) {
+    const dark = U.shade(paint, -0.35), light = U.shade(paint, 0.3), p = pose * 3;
+    paintWheels(c, w, h, 13, 12, 4);
+    Px.trap(c, 4, 22 + p, w - 22 + p, 22, 9 + p * 0.5, w - 9 + p * 0.5, paint);   // cabin
+    Px.trap(c, 6, 24 + p, w - 24 + p, 20, 12 + p * 0.5, w - 12 + p * 0.5, GLASS);
+    Px.rect(c, 26 + p, 9, w - 52, 1, '#5a7088');
+    Px.rect(c, 2, 22, w - 4, 24, paint);                      // body
+    Px.rect(c, 3, 22, w - 6, 1, light);                       // boot lid
+    Px.rect(c, 7 + p * 0.4, 20, w - 14, 3, paint);            // spoiler
+    Px.rect(c, 7 + p * 0.4, 20, w - 14, 1, light);
+    Px.rect(c, 7 + p * 0.4, 22, w - 14, 1, dark);
+    Px.rect(c, 25, 29, w - 50, 9, dark);                      // the plate's recess
+    paintLights(c, CAR_LIGHTS.scoupe(w), brake);
+    Px.rect(c, 18, 31, 6, 4, '#4a3a3a');                      // smoked inner lamps
+    Px.rect(c, w - 24, 31, 6, 4, '#4a3a3a');
+    Px.rect(c, w / 2 - 9, 31, 18, 5, PLATE);
+    Px.rect(c, w - 22, 26, 10, 1, '#c8c8c8');                  // Scoupe
+    Px.rect(c, 2, 40, w - 4, 6, U.shade(paint, -0.2));        // bumper
+    Px.rect(c, 2, 40, w - 4, 1, dark);
+    Px.rect(c, 12, 45, 4, 3, PIPE);
+    Px.rect(c, 17, 45, 4, 3, PIPE);
   },
 };
 

@@ -6,7 +6,7 @@
 //   minor – new features
 //   build – fixes and balance tweaks
 // Bump it with every deploy, tag the commit vX.Y.Z and add a CHANGELOG.md entry.
-const VERSION = '2.4.2';
+const VERSION = '2.5.0';
 
 // ---------------------------------------------------------------------------
 // World / projection constants
@@ -52,6 +52,10 @@ const SURFACES = {
 //   cornerWet – the same on rain / snow (optional; defaults to corner)
 //   accelDry  – acceleration on dry tarmac
 //   accelWet  – acceleration on rain / snow
+// Since 2.5.0 four cars are won: `unlock` n opens with the player's nth
+// championship win (Unlocks in profiles.js), and `champ: false` keeps a car
+// out of the championship (the Scoupe: two players only, and the computer
+// drivers never take it).
 // ---------------------------------------------------------------------------
 const CARS = [
   {
@@ -103,6 +107,95 @@ const CARS = [
     redline: 6000,
     worldW: 790,
     engine: { low: 30, high: 150, sub: 0.7, turbo: 0, rough: 0.45 },
+  },
+  {
+    id: 'alpine',
+    maker: 'RENAULT ALPINE',
+    model: 'A610 TURBO',
+    short: 'A610',
+    year: 1991,
+    spec: '3.0 L TURBO V6 · 250 PS · RWD',
+    // Rear-engined: a touch more traction in the wet, a touch less grip.
+    stats: { speed: 4, corner: 3.5, cornerWet: 3, accelDry: 4, accelWet: 3.5 },
+    paint: '#1d4fa8',
+    altPaint: '#c81a1a',
+    aiPaints: ['#1d4fa8', '#c81a1a', '#f2f2ee', '#1d1d22', '#9aa0a8'],
+    ratios: [0.26, 0.44, 0.62, 0.81, 1.0],
+    redline: 6000,
+    worldW: 750,
+    engine: { low: 44, high: 200, sub: 0.35, turbo: 0.04, rough: 0.2 },
+    unlock: 1,
+  },
+  {
+    id: 'zx',
+    maker: 'NISSAN',
+    model: '300ZX TWIN TURBO',
+    short: '300ZX',
+    year: 1992,
+    spec: '3.0 L TWIN-TURBO V6 · 280 PS · RWD',
+    stats: { speed: 4, corner: 3, accelDry: 4.5, accelWet: 3.5 },
+    paint: '#b4b9c2',
+    altPaint: '#c4161c',
+    aiPaints: ['#b4b9c2', '#c4161c', '#1d1d22', '#f2f2ee', '#2a3a6a'],
+    ratios: [0.25, 0.43, 0.61, 0.80, 1.0],
+    redline: 7000,
+    worldW: 790,
+    engine: { low: 48, high: 220, sub: 0.3, turbo: 0.06, rough: 0.18 },
+    unlock: 2,
+  },
+  {
+    id: 'porsche',
+    maker: 'PORSCHE',
+    model: '968 TURBO S',
+    short: '968',
+    year: 1992,
+    spec: '3.0 L TURBO I4 · 305 PS · RWD',
+    stats: { speed: 3.5, corner: 4, accelDry: 4, accelWet: 3 },
+    paint: '#f0c419',
+    altPaint: '#1b2236',
+    aiPaints: ['#f0c419', '#1b2236', '#c4161c', '#f2f2ee', '#a8adb4'],
+    ratios: [0.24, 0.39, 0.53, 0.67, 0.83, 1.0],
+    redline: 6500,
+    worldW: 740,
+    engine: { low: 40, high: 185, sub: 0.45, turbo: 0.04, rough: 0.32 },
+    unlock: 3,
+  },
+  {
+    id: 'ferrari',
+    maker: 'FERRARI',
+    model: '348 TB',
+    short: '348',
+    year: 1992,
+    spec: '3.4 L V8 · 300 CV · RWD',
+    stats: { speed: 4.5, corner: 3.5, accelDry: 3.5, accelWet: 2.5 },
+    paint: '#d0181c',
+    altPaint: '#e8c21a',
+    aiPaints: ['#d0181c', '#e8c21a', '#1d1d22', '#a8adb4', '#20408a'],
+    ratios: [0.26, 0.43, 0.60, 0.79, 1.0],
+    redline: 7500,
+    worldW: 770,
+    engine: { low: 52, high: 245, sub: 0.28, turbo: 0, rough: 0.22 },
+    unlock: 4,
+  },
+  {
+    id: 'scoupe',
+    maker: 'HYUNDAI',
+    model: 'SCOUPE TURBO',
+    short: 'SCOUPE',
+    year: 1993,          // the Turbo came with the facelift
+    spec: '1.5 L TURBO I4 · 115 PS · FWD',
+    // The slowest car there is, but light on its feet in the wet. Its dry
+    // acceleration is 2½ (still the lowest), or Autumn's first checkpoint is
+    // out of reach (0.1 s to spare at 85% autopilot with 1; 5 s with 2½).
+    stats: { speed: 1, corner: 3.5, cornerWet: 4, accelDry: 2.5, accelWet: 1 },
+    paint: '#2450a8',
+    altPaint: '#c8181c',
+    aiPaints: ['#2450a8', '#c8181c'],
+    ratios: [0.28, 0.47, 0.66, 0.84, 1.0],
+    redline: 6300,
+    worldW: 660,
+    engine: { low: 60, high: 265, sub: 0.2, turbo: 0.03, rough: 0.25 },
+    champ: false,
   },
 ];
 const CAR_BY_ID = Object.fromEntries(CARS.map(c => [c.id, c]));

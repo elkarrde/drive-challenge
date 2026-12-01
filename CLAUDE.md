@@ -62,9 +62,18 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
 
 ## Conventions
 
-- The three cars differ **only** through `stats` (speed, corner, cornerWet, accelDry, accelWet;
+- The cars differ **only** through `stats` (speed, corner, cornerWet, accelDry, accelWet;
   cornerWet is optional and defaults to corner).
-  Change handling by changing `Physics.derive`, not by special-casing car ids.
+  Change handling by changing `Physics.derive`, not by special-casing car ids. Each car has a
+  painter in `CarPainters` (`js/sprites.js`) with its size in `CAR_ART` and its lamps in
+  `CAR_LIGHTS`, and is named in `CARS`/`CAR_NAMES` in `api/lib.php` (`CHAMP_CARS`: all but
+  the Scoupe). Since 2.5.0 four cars are won: `unlock` n opens with player 1's nth
+  one-player championship win (`Unlocks` in `js/records.js`, counted by the server:
+  `championships` and `head_start`, `wins()`, `me.wins`), and `champ: false` (the Scoupe)
+  means two players only; the computer drivers take every championship car, won or not.
+- Two players (since 2.5.0) race one season of their choice, just the two of them (`Duel`
+  in `js/screens.js`, `Race` with `duel`): no records, and the race log keeps only laps and
+  driving time (`duels` table; `driving()`, `activity()` and the Wrapped count them).
 - Tracks are deterministic per season (`season.seed`); AI behaviour uses `Math.random`.
 - Visibility is per season, not random, so records stay comparable: `mist` (fog banks from
   `seg.mist`, built in `Track.mistBanks`), `night` (headlights; `NIGHT` in `render.js`), `dawn`
@@ -94,7 +103,10 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
 Autopilot finishing positions (human car on `aiControl`, from the back of the grid) are
 the quick sanity check after any physics or timing change: the Lotus should qualify on
 every stage, the Evo should struggle on dry stages and the Viper on wet ones, and nobody
-should run out of time. Time allowances come from `RACE.PACE_KMH` × `surface.pace`.
+should run out of time. The won cars (2.5.0) all qualify everywhere at 85%: the A610 about
+the Lotus, the 300ZX a little behind, the 968 best on snow, the 348 the strongest. The
+Scoupe isn't in the championship; alone at 85% it should reach every checkpoint with a
+few seconds to spare (5–10 s in 2.5.0). Time allowances come from `RACE.PACE_KMH` × `surface.pace`.
 
 ## Versions
 

@@ -9,9 +9,11 @@
 //           With X-Player, `me` is that player's own {name, named} (the name the
 //           server keeps and when it was chosen, ms; the game takes it when it's
 //           newer than its own) and, for a UUID the Profile page merged into
-//           another, `id`: the player it is now, which the game switches to.
+//           another, `id`: the player it is now, which the game switches to;
+//           since 2.5.0 also `wins`, the championships it won (cars unlocked).
 //   POST  → {version, uuid, name, named?, entries: [{kind, season, car, value, touch?}],
-//           race?: {season, car, place, time, touch?}, unfinished?: {season, car, time, laps}}
+//           race?: {season, car, place, time, touch?}, unfinished?: {season, car, time, laps},
+//           championship?: {car, place, points, completed, touch?}} | {version, uuid, name, duel: {...}}
 //           records each entry that beats the player's own best (touch: driven
 //           on a touch screen, marked in the tables), logs every entry (the
 //           times table) and answers {results: [{kind, season, rank, improved}]};
@@ -22,7 +24,12 @@
 //           (out of time, quit, retried, the tab closed: the seconds driven and
 //           the laps completed); not both. Entries may be empty with either.
 //           With no entries, an unfinished race has its own rate limit
-//           (UNFINISHED_LIMIT) and takes no name. A record taken from another
+//           (UNFINISHED_LIMIT) and takes no name. Since 2.5.0: championship,
+//           how a one-player championship ended (with its total; a win
+//           unlocks a car, and `wins` in the answer counts them, as `me` does),
+//           and duel, a two-player race on its own: {season, car, place (1, 2,
+//           null), time, laps}, for the laps and driving time only (no records;
+//           the unfinished rate limit). A record taken from another
 //           player is told to the Profile page (notify_panel()) after the answer.
 //   POST  → {op: 'adopt', from, to, name?, named?} (since 2.3.0): the game's own player 1 from
 //           before the site's player (iso3200.player) moves onto it, or onto a
@@ -57,7 +64,7 @@ try {
             $q->execute([$uuid]);
             $p = $q->fetch();
             $out['me'] = ($p ? ['name' => $p['name'], 'named' => $p['named'] === null ? 0 : (int)$p['named']] : [])
-                + ($uuid !== $asked ? ['id' => $uuid] : []);
+                + ($uuid !== $asked ? ['id' => $uuid] : []) + ['wins' => wins($db, $uuid)];
         }
         json_out(200, $out);
         exit;
@@ -116,10 +123,13 @@ try {
     $entries = is_array($in) ? ($in['entries'] ?? []) : null;
     $race = is_array($in) && is_array($in['race'] ?? null) ? $in['race'] : null;
     $unfinished = is_array($in) && is_array($in['unfinished'] ?? null) ? $in['unfinished'] : null;
+    $championship = is_array($in) && is_array($in['championship'] ?? null) ? $in['championship'] : null;
+    $duel = is_array($in) && is_array($in['duel'] ?? null) ? $in['duel'] : null;
     if (!valid_uuid($uuid)
         || $name === '' || in_array($name, AI_DRIVERS, true)
         || !is_array($entries) || count($entries) > 3 || ($race !== null && $unfinished !== null)
-        || (count($entries) < 1 && $race === null && $unfinished === null)) {
+        || ($duel !== null && ($entries || $race !== null || $unfinished !== null || $championship !== null))
+        || (count($entries) < 1 && $race === null && $unfinished === null && $duel === null)) {
         json_out(400, ['error' => 'bad request']);
         exit;
     }
@@ -134,7 +144,18 @@ try {
         exit;
     }
     $uuid = resolve_player($db, $uuid);
-    // A race left unfinished, on its own: counted apart, and nothing else.
+    // A race left unfinished, or a two-player race, on its own: counted
+    // apart, and nothing else (two players race for no records).
+    if ($duel !== null) {
+        if (!rate_ok($db, address_hash() . ':u', $now, UNFINISHED_LIMIT)) {
+            json_out(429, ['error' => 'too many submissions, try again later']);
+            exit;
+        }
+        $kept = duel_problem($duel) === null;
+        if ($kept) add_duel($db, $uuid, $duel, $stamp);
+        json_out(200, ['results' => [], 'kept' => $kept]);
+        exit;
+    }
     if (!$entries && $unfinished !== null) {
         if (!rate_ok($db, address_hash() . ':u', $now, UNFINISHED_LIMIT)) {
             json_out(429, ['error' => 'too many submissions, try again later']);
@@ -191,8 +212,9 @@ try {
     }
     if ($race !== null && race_problem($race) === null) add_race($db, $uuid, $race, $stamp);
     if ($unfinished !== null && unfinished_problem($unfinished) === null) add_unfinished($db, $uuid, $unfinished, $stamp);
+    if ($championship !== null && championship_problem($championship) === null) add_championship($db, $uuid, $championship, $stamp);
     $db->commit();
-    json_out(200, ['results' => $results]);
+    json_out(200, ['results' => $results, 'wins' => wins($db, $uuid)]);
     // Then tell the Profile page whose records were taken, by whom (the name
     // this player has now), after the answer where the host allows.
     if ($taken) {

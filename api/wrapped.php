@@ -67,9 +67,12 @@ function year_totals(PDO $db, string $since, string $until): array
         $p['tracks'][$r['season']]['races'] += (int)$r['n'];
         unset($p);
     }
-    $q = $db->prepare('SELECT uuid, season, COALESCE(SUM(laps), 0) AS laps, SUM(time) AS time FROM unfinished WHERE created >= ? AND created < ? GROUP BY uuid, season');
-    $q->execute([$since, $until]);
-    foreach ($q->fetchAll() as $r) if (isset(SEASON_LAP_M[$r['season']])) $add($r['uuid'], $r['season'], (int)$r['laps'], (float)$r['time']);
+    // Races left unfinished and two-player races (since 2.5.0): laps and time only.
+    foreach (['unfinished', 'duels'] as $table) {
+        $q = $db->prepare("SELECT uuid, season, COALESCE(SUM(laps), 0) AS laps, SUM(time) AS time FROM $table WHERE created >= ? AND created < ? GROUP BY uuid, season");
+        $q->execute([$since, $until]);
+        foreach ($q->fetchAll() as $r) if (isset(SEASON_LAP_M[$r['season']])) $add($r['uuid'], $r['season'], (int)$r['laps'], (float)$r['time']);
+    }
     return $out;
 }
 
