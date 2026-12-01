@@ -4,6 +4,15 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.4.2 — 2026-12-01
+
+- A new look for the records admin (`api/admin.php`), in the title screen's colours with a
+  colour per season, light or dark with the system. Tabs: Players (totals, the latest races
+  finished or not, races per stage and car, everyone's races, wins, podiums and driving
+  time), one per season (lap and race tables side by side, with the top-10 cut), and the
+  Championship. The deletes are as before and return to the tab they were made on.
+- Nothing changes in the game; records are kept.
+
 ## 2.4.1 — 2026-11-29
 
 - A race pauses itself when the window loses focus (another window, tab or app), as in Super

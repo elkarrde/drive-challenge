@@ -1,14 +1,14 @@
 # Status
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-12-01*
 
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.4.1 |
+| Version | v2.4.2 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.4.1 on 2026-11-29; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.4.2 on 2026-12-01; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -69,3 +69,9 @@ profile, weekly, week, activity, year, merge), the Monday summary and the Wrappe
 every MCP tool, the Profile page and the Wrapped's slides in headless Chrome, and the game
 itself sending a finished race, a quit, an out-of-time retry, a closed tab (beacon) and a quit
 on the grid (nothing).
+
+2.4.2 redesigns the records admin (tabs for Players, each season and the Championship; the
+game's colours, light and dark). Checked in PHP 8.3 Docker and headless Chrome on copies of
+the 29 Nov backup (with made-up races) and the live database (backed up first to
+`api/data/backups/records-2026-12-01-pre-v2.4.2.sqlite` and Filen): every tab, login, both
+deletes, desktop and phone widths.
