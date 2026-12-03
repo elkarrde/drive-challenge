@@ -4,6 +4,20 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.8.0 — 2026-12-03
+
+- A single race's computer drivers now drive cars matched to yours on that track: about a
+  third of the field drives your own model, and the rest the cars whose pace there is close
+  to yours. A Viper meets fast cars, a small car the Scoupes and 106s (now and then an Evo on
+  a dry stage), and an Evo on Summer, where nothing else is like it, mostly Evos. On
+  autopilot every car now finishes about 4th–11th; before, the Lotus made the podium and
+  the small cars finished 11th–13th.
+- Two players choose how to race: left and right on the title's 2 PLAYERS turn it from
+  HEAD TO HEAD (just the two of you, as before) to RACE, a full grid of computer cars
+  matched to both your cars. Whoever of you is ahead wins the round; there are still no
+  high scores, and the laps and driving time count as before.
+- Records are kept.
+
 ## 2.7.0 — 2026-12-01
 
 - A new car for single races and two players: the Peugeot 106 Rallye (1993, 1.3 L, 101 HP),

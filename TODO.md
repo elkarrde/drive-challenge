@@ -10,6 +10,9 @@
       have (the Scoupe too), the same records as the championship stage
 - [x] The Peugeot 106 Rallye (2.7.0), the second small car; half a single race's field
       drives the small cars
+- [x] A single race's field matched to the player's car on the track; two players choose
+      HEAD TO HEAD or RACE, a full grid matched to both cars (2.8.0)
+- [ ] Hand play-test 2.8.0: a single race in a few cars, a two-player RACE
 - [ ] Time Attack (a third 1 PLAYER mode; the Scoupe is meant for it too)
 - [ ] Hand play-test the new cars, and the Scoupe and the 106 in a single race and a two-player race
 - [x] Chiptune music per season (M steps the music level, N the sound)

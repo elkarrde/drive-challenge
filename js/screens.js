@@ -25,6 +25,7 @@ const Game = {
   attractSeason: 0,
   pickStage: 0,      // the season last chosen for a single race or two players
   soloMode: 0,       // what 1 PLAYER plays (SOLO_MODES)
+  duoMode: 0,        // what 2 PLAYERS play (DUO_MODES)
 
   go(screen) {
     this.next = screen;
@@ -62,6 +63,9 @@ const Game = {
 // championship of the four seasons, or a single race. Time Attack goes here
 // one day.
 const SOLO_MODES = ['SEASON', 'RACE'];
+// What two players can play (since 2.8.0): head to head, just the two of them,
+// or a race with a full grid of computer cars matched to theirs.
+const DUO_MODES = ['HEAD TO HEAD', 'RACE'];
 
 // ---- shared drawing helpers -------------------------------------------------
 const UI = {
@@ -228,8 +232,9 @@ class TitleScreen {
     });
     if (m.up) { this.sel = U.mod(this.sel - 1, items.length); Sfx.blip(); }
     if (m.down) { this.sel = U.mod(this.sel + 1, items.length); Sfx.blip(); }
-    if (this.sel === 0 && !dir) dir = (m.right ? 1 : 0) - (m.left ? 1 : 0);
-    if (dir) { Game.soloMode = U.mod(Game.soloMode + dir, SOLO_MODES.length); Sfx.blip(); }
+    if (this.sel < 2 && !dir) dir = (m.right ? 1 : 0) - (m.left ? 1 : 0);
+    if (dir && items[this.sel] === '1 PLAYER') { Game.soloMode = U.mod(Game.soloMode + dir, SOLO_MODES.length); Sfx.blip(); }
+    if (dir && items[this.sel] === '2 PLAYERS') { Game.duoMode = U.mod(Game.duoMode + dir, DUO_MODES.length); Sfx.blip(); }
     if (m.fire) {
       Sfx.select();
       const item = items[this.sel];
@@ -258,7 +263,7 @@ class TitleScreen {
       const x = (i % 2) ? 40 : 244, y = 152 + ((i - 1) >> 1) * 42;
       return [x, y, x + 196, y + 36];
     }
-    return [SCREEN_W / 2 - 110, 130 + i * 17, SCREEN_W / 2 + 110, 147 + i * 17];
+    return [SCREEN_W / 2 - 140, 130 + i * 17, SCREEN_W / 2 + 140, 147 + i * 17];
   }
 
   draw(ctx) {
@@ -283,11 +288,12 @@ class TitleScreen {
       UI.text(ctx, demoLine, SCREEN_W / 2, 248, 8, COL.dim);
       UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
     } else {
-      UI.panel(ctx, SCREEN_W / 2 - 110, 126, 220, 80);
-      UI.menu(ctx, this.items.map((s, i) => i ? s : s + ': ' + SOLO_MODES[Game.soloMode]), this.sel, SCREEN_W / 2, 134, 17);
-      if (this.sel === 0) {
-        UI.text(ctx, '◄', SCREEN_W / 2 - 102, 134, 8, COL.title, 'left');
-        UI.text(ctx, '►', SCREEN_W / 2 + 102, 134, 8, COL.title, 'right');
+      UI.panel(ctx, SCREEN_W / 2 - 140, 126, 280, 80);
+      const modes = { '1 PLAYER': SOLO_MODES[Game.soloMode], '2 PLAYERS': DUO_MODES[Game.duoMode] };
+      UI.menu(ctx, this.items.map(s => modes[s] ? s + ': ' + modes[s] : s), this.sel, SCREEN_W / 2, 134, 17);
+      if (this.sel < 2) {
+        UI.text(ctx, '◄', SCREEN_W / 2 - 132, 134 + this.sel * 17, 8, COL.title, 'left');
+        UI.text(ctx, '►', SCREEN_W / 2 + 132, 134 + this.sel * 17, 8, COL.title, 'right');
       }
       UI.text(ctx, demoLine, SCREEN_W / 2, 214, 8, COL.dim);
       UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
@@ -478,7 +484,7 @@ class SetupScreen {
         id: Profiles.get(i).id,
         name: Profiles.get(i).name,
       }));
-      const what = !this.solo ? new Duel(humans) : this.single ? new SingleRace(humans) : new Championship(humans);
+      const what = !this.solo ? new Duel(humans, DUO_MODES[Game.duoMode] === 'RACE') : this.single ? new SingleRace(humans) : new Championship(humans);
       Game.go(new StageScreen(what, what.pick ? Game.pickStage : 0));
     }
   }
@@ -664,13 +670,16 @@ class Championship {
 }
 
 // ---- two players (since 2.5.0) --------------------------------------------------
-// One race on a season of their choosing, just the two of them: no computer
-// cars, no records (the race log keeps the laps and driving time), and as
-// many rematches as they like, with the wins counted on the way.
+// One race on a season of their choosing: just the two of them (head to head),
+// or since 2.8.0 with a full grid matched to their cars (field). No records
+// (the race log keeps the laps and driving time), and as many rematches as
+// they like, with the wins over each other counted on the way.
 class Duel {
-  constructor(humans) {
+  constructor(humans, field) {
     this.humans = humans.map(h => ({ ...h, points: 0, alive: true, won: 0 }));
     this.roster = [];
+    this.field = !!field;
+    this.seed = Math.floor(Math.random() * 1e9);
     this.duel = true;
     this.pick = true;                 // the players choose the season
     this.history = [];
@@ -679,13 +688,16 @@ class Duel {
   get twoPlayer() { return true; }
   alive() { return this.humans; }
 
+  // The better placed of the two wins, if they finished.
   record(rows, raceHumans) {
+    let first = null;
     for (const r of rows) {
       if (r.human < 0) continue;
       const h = raceHumans[r.human];
       h.lastPos = r.dnf ? null : r.pos;
-      if (r.pos === 1 && !r.dnf) h.won++;
+      if (!r.dnf && !first) first = h;
     }
+    if (first) first.won++;
     this.history.push(rows);
   }
 
@@ -698,14 +710,15 @@ class Duel {
 
 // ---- a single race (since 2.6.0) ------------------------------------------------
 // One player on a season of their choosing, on that season's championship
-// track, from the back of the grid, for the same records; half the field in
-// small cars (since 2.7.0). No points, and any car they have, the Scoupe and
-// the 106 too. As many
-// rematches as they like, against the same drivers.
+// track, from the back of the grid, for the same records. No points, and any
+// car they have, the Scoupe and the 106 too. The field's cars are matched to
+// the player's car on the season's track (matchField, since 2.8.0). As many
+// rematches as they like, against the same drivers in the same cars.
 class SingleRace {
   constructor(humans) {
     this.humans = humans.map(h => ({ ...h, points: 0, alive: true }));
-    this.roster = makeRoster(U.rng(Math.floor(Math.random() * 1e9)), true);   // half the field in small cars
+    this.seed = Math.floor(Math.random() * 1e9);
+    this.field = true;
     this.single = true;
     this.mode = 'race';
     this.pick = true;
@@ -736,7 +749,7 @@ class StageScreen {
   setStage(stage) {
     this.stage = stage;
     this.season = SEASONS[stage];
-    this.race = new Race({ season: this.season, stage, humans: this.humans, roster: this.champ.roster, duel: !!this.champ.duel, mode: this.champ.mode });
+    this.race = new Race({ season: this.season, stage, humans: this.humans, roster: this.champ.field ? fieldRoster(this.champ.seed, this.champ.humans, this.season) : this.champ.roster, duel: !!this.champ.duel, mode: this.champ.mode });
     if (this.champ.pick) Game.pickStage = stage;
   }
 
@@ -787,7 +800,7 @@ class StageScreen {
     }
     UI.text(ctx, S.blurb, SCREEN_W / 2, 106, 8, COL.text);
     UI.text(ctx, 'SURFACE: ' + surf.name + (surf.wet ? '  ·  LOW GRIP' : ''), SCREEN_W / 2, 126, 8, surf.wet ? COL.hi : COL.text);
-    const rules = duel ? 'HEAD TO HEAD  ·  NO HIGH SCORES' : pick ? FIELD_SIZE + ' CARS  ·  ONE RACE' : FIELD_SIZE + ' CARS  ·  TOP ' + QUALIFY_POS + ' QUALIFY';
+    const rules = duel ? (this.champ.field ? FIELD_SIZE + ' CARS' : 'HEAD TO HEAD') + '  ·  NO HIGH SCORES' : pick ? FIELD_SIZE + ' CARS  ·  ONE RACE' : FIELD_SIZE + ' CARS  ·  TOP ' + QUALIFY_POS + ' QUALIFY';
     UI.text(ctx, LAPS + ' LAPS  ·  ' + rules, SCREEN_W / 2, 142, 8, COL.text);
     this.humans.forEach((h, i) => {
       const accel = surf.wet ? h.def.stats.accelWet : h.def.stats.accelDry;
@@ -1037,11 +1050,13 @@ class RaceScreen {
 function raceLog(race, car, h, place) {
   const season = race.season.id;
   if (race.duel) {
-    // Two players: one part for the laps and the driving time (no records).
+    // Two players: one part for the laps and the driving time (no records);
+    // the place is between the two of them, with a full grid too.
     const time = car.finished ? car.finishTime : car.out ? car.outTime : race.time;
     if (!(time > 0)) return null;
     const laps = car.finished ? LAPS : Math.min(LAPS - 1, Math.floor(car.nextCp / 2));
-    return { duel: { season, car: h.def.id, place: car.finished ? place : null, time: +time.toFixed(2), laps, touch: !!car.touch } };
+    const pair = 1 + race.humans.filter(o => o !== car && o.finished && o.finishTime < car.finishTime).length;
+    return { duel: { season, car: h.def.id, place: car.finished ? pair : null, time: +time.toFixed(2), laps, touch: !!car.touch } };
   }
   if (car.finished) return { race: { season, car: h.def.id, place, time: +car.finishTime.toFixed(2), touch: !!car.touch } };
   const time = car.out ? car.outTime : race.time;
@@ -1119,9 +1134,20 @@ class ResultsScreen {
     if (shown < this.rows.length) return;
     const y = SCREEN_H - 24;
     if (duel) {
-      const first = this.rows[0], h = first.dnf ? null : this.humans[first.human];
-      UI.text(ctx, h ? 'P' + (h.slot + 1) + ' ' + h.name + ' WINS!' : 'NOBODY FINISHED', SCREEN_W / 2, y - 24, 16, h ? COL.p[h.slot] : COL.bad);
-      UI.text(ctx, this.champ.score(), SCREEN_W / 2, y + 2, 8, COL.text);
+      // The better placed of the two; with a full grid, where both finished.
+      const mine = this.rows.filter(r => r.human >= 0), first = mine.find(r => !r.dnf);
+      const h = first ? this.humans[first.human] : null;
+      const won = h && (first.pos === 1 || !this.champ.field) ? ' WINS!' : ' BEATS P' + (2 - (h && h.slot));
+      const text = h ? 'P' + (h.slot + 1) + ' ' + h.name + won : 'NOBODY FINISHED', c = h ? COL.p[h.slot] : COL.bad;
+      if (!this.champ.field) {
+        UI.text(ctx, text, SCREEN_W / 2, y - 24, 16, c);
+        UI.text(ctx, this.champ.score(), SCREEN_W / 2, y + 2, 8, COL.text);
+        return;
+      }
+      // A full grid fills the screen: two small lines under it.
+      const places = mine.map(r => 'P' + (this.humans[r.human].slot + 1) + ' ' + (r.dnf ? 'OUT' : U.ordinal(r.pos))).join(' · ');
+      UI.text(ctx, text, SCREEN_W / 2, y - 8, 8, c);
+      UI.text(ctx, places + '    ' + this.champ.score(), SCREEN_W / 2, y + 4, 8, COL.text);
       return;
     }
     const lines = this.humans.map(h => {

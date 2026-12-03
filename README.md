@@ -124,16 +124,21 @@ points (15-12-10-8-6-5-4-3-2-1) and go through to the next stage.
 
 On the title screen, left and right turn 1 PLAYER from SEASON (the championship) to RACE. A
 single race is one race on the season of your choice (left and right on the stage card),
-on that season's championship track, from the back of 20 cars, for the same records. Half
-the computer drivers race the small cars (the Scoupe and the 106), so a small car has
-company. There are no points. Race it again, or choose another season, as often as you
+on that season's championship track, from the back of 20 cars, for the same records. The
+computer drivers' cars are matched to yours on that track: about a third of the field
+drives your own model, and the rest cars of a similar pace there, so whatever you pick,
+there's close company (a Viper meets fast cars, an Evo more Evos, a small car the small
+cars). There are no points. Race it again, or choose another season, as often as you
 like. Any car you have can race it, the Scoupe and the 106 too.
 
 ## Two players
 
-Two players race head to head on a split screen: one race on the season of your choice
-(left and right on the stage card), just the two of you, with no computer cars and no
-records. Then a rematch, or another season; the wins are counted as you go.
+Two players race on a split screen, one race on the season of your choice (left and right
+on the stage card). Left and right on the title's 2 PLAYERS choose how: HEAD TO HEAD, just
+the two of you, or RACE, with a full grid of computer cars matched to both of yours (two
+small cars get Scoupes and 106s, now and then an Evo). There are no records. Then a
+rematch, or another season; whoever of you two is ahead wins, and the wins are counted as
+you go.
 
 ## Controls
 

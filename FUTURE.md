@@ -6,7 +6,7 @@ just captured so they aren't forgotten.
 ## More small cars (noted 2026-12-01)
 
 More low-end company for the Scoupe and the 106 (`champ: false`: single races and two
-players, half a single race's field): a Škoda Favorit, and a Lada Samara or a Moskvitch
+players, and in single races the field for them): a Škoda Favorit, and a Lada Samara or a Moskvitch
 Aleko, or both. That's the car list settled for now: no further car ideas until these are
 in. After 2.7.0 the user finished 7th in the 106 and 8th in the Scoupe in single races.
 
@@ -40,12 +40,9 @@ as in the Balance section of CLAUDE.md.
 - Each track gets its own lap and race boards in the high scores.
 - The Profile page and MCP (`tracks`, `board`, `records`, the Wrapped) describe the game as
   four seasons, so `../players` needs a look too.
-- The field's cars (agreed 2026-12-02): in a single race the mix should depend on the
-  track, so the small cars aren't just in the way on the fast track. Above all, it should
-  depend on the car the player chose. Someone in the Ferrari would face similarly fast
-  cars, and someone in the Lancer Evo more Evos, so there is close company whatever the
-  pick. (Today `makeRoster(rng, true)` gives every other computer driver a small car,
-  whatever the track or the player's car.)
+- The field's cars (agreed 2026-12-02, done in 2.8.0): a single race's field is matched to
+  the player's car on the track (`matchField`, `PACE`), so a new track needs its `PACE` row
+  (`measurePace()`), and the small cars stay off a fast track unless you drive one.
 
 **Later:** rename the championship to "4 Seasons Championship" to make room for others,
 built from the new tracks. That would mean championship totals per championship (the

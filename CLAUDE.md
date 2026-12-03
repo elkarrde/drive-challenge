@@ -70,8 +70,13 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
   the Scoupe and the 106, for championships and their totals; lap and race times take any car). Since 2.5.0 four cars are won: `unlock` n opens with player 1's nth
   one-player championship win (`Unlocks` in `js/records.js`, counted by the server:
   `championships` and `head_start`, `wins()`, `me.wins`), and `champ: false` (the Scoupe,
-  the 106) means single races and two players only; the computer drivers take every championship car, won or not,
-  and in a single race every other one of them a `champ: false` car (`makeRoster(rng, true)`).
+  the 106) means single races and two players only; the computer drivers take every championship car, won or not.
+  In a single race and a two-player RACE (since 2.8.0) their cars are matched to the players' cars on that track
+  (`matchField` in `js/race.js`): `FIELD_MATCH.OWN` of the 19 drive the players' models, the
+  rest are shared by every car by how close its pace there is to a player's (`PACE` in
+  `js/data.js`, a Gaussian weight over the difference, `FIELD_MATCH.SPREAD`; under
+  `FIELD_MATCH.MIN` of a place, none), whole places first, the rest drawn at random. Re-measure `PACE` with `measurePace()` in the page
+  console after a physics change, a new car or a new track.
 - One player has modes (`SOLO_MODES`, `Game.soloMode`; left/right on 1 PLAYER): SEASON, the
   championship, and RACE (since 2.6.0), a single race (`SingleRace` in `js/screens.js`): one
   season of their choice against the championship stage's field, the same records, no
@@ -80,9 +85,12 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
   (`Race.mode`; `MODES` in `api/lib.php`: `season`, `race`), and the server keeps it in a
   `mode` column of `records`, `times`, `races` and `unfinished`. It is never shown apart in
   the high scores (the player-facing name of the records); the admin tags single races.
-- Two players (since 2.5.0) race one season of their choice, just the two of them (`Duel`
-  in `js/screens.js`, `Race` with `duel`): no records, and the race log keeps only laps and
-  driving time (`duels` table; `driving()`, `activity()` and the Wrapped count them).
+- Two players (since 2.5.0) race one season of their choice (`Duel` in `js/screens.js`,
+  `Race` with `duel`), with modes since 2.8.0 (`DUO_MODES`, `Game.duoMode`; left/right on
+  2 PLAYERS): HEAD TO HEAD, just the two of them, or RACE, a full grid matched to both cars
+  (`Duel.field`, `fieldRoster`, as a single race's). No records, and the race log keeps only
+  laps and driving time (`duels` table, `place` 1 or 2 between the two of them, full grid or
+  not; `driving()`, `activity()` and the Wrapped count them).
 - Tracks are deterministic per season (`season.seed`); AI behaviour uses `Math.random`.
 - Visibility is per season, not random, so records stay comparable: `mist` (fog banks from
   `seg.mist`, built in `Track.mistBanks`), `night` (headlights; `NIGHT` in `render.js`), `dawn`
@@ -116,8 +124,11 @@ should run out of time. The won cars (2.5.0) all qualify everywhere at 85%: the 
 the Lotus, the 300ZX a little behind, the 968 best on snow, the 348 the strongest. The
 Scoupe and the 106 (2.7.0) aren't in the championship; alone at 85% each should reach every
 checkpoint with a few seconds to spare (6.5–11 s in 2.7.0), and they're about even over a
-race. In a single race (half the field small cars) the Lotus at 85% makes the podium, and
-the small cars finish 11th–13th (8th–11th at 100%). Time allowances come from `RACE.PACE_KMH` × `surface.pace`.
+race. In a single race (since 2.8.0 a field matched to the car) every car at 85% finishes
+about 4th–11th (the Viper 9th–11th on Winter and Spring, the Evo 10th–12th on Spring, their
+weak stages), and at 100% mostly on the podium. In a two-player RACE with two different
+cars the field is mixed, so the slower car finishes further back (Viper and Scoupe at 85%:
+2nd–10th and 13th–18th). Time allowances come from `RACE.PACE_KMH` × `surface.pace`.
 
 ## Versions
 

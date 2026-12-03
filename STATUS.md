@@ -1,11 +1,11 @@
 # Status
 
-*Last updated: 2026-12-01*
+*Last updated: 2026-12-03*
 
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.7.0 |
+| Version | v2.8.0 (not yet deployed) |
 | Build | n/a |
 | Tests | none |
 | Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.7.0 on 2026-12-01; records API since 2026-10-19) |
@@ -112,3 +112,13 @@ half a single race's computer drivers the small cars. Balance on autopilot: alon
 the Scoupe over a race; in a single race the small cars finish 11th–13th at 85% (8th–11th at
 100%), the Lotus 2nd–4th. Checked in headless Chrome: the sprite (poses, brake lights,
 paints), the car select, and the rosters (the championship's unchanged). Live database backed up first (`api/data/backups/records-2026-12-01-pre-v2.7.0.sqlite` and Filen). Needs a hand play-test.
+
+2.8.0 matches a single race's field to the player's car on the track (`matchField`, `PACE`:
+each car's solo race time per season at 85%, re-measured with `measurePace()`) and adds a
+two-player RACE with a full grid matched to both cars beside HEAD TO HEAD. No server change
+(a two-player race logs as a duel, with the place between the two of them). Balance on
+autopilot (headless Node, 5 fields per car and season): at 85% every car finishes about
+4th–11th, at 100% mostly on the podium, nobody out of time; two players in a Scoupe and a
+106 finish 4th–11th, a Viper and a Scoupe together 2nd–10th and 13th–18th. Checked in
+headless Chrome: the title (both modes), the stage card, a two-player full-grid race to the
+results and the score. Needs a hand play-test.

@@ -18,16 +18,12 @@ const RACE = {
 };
 
 // Computer drivers for a whole championship: fixed car and base skill. They
-// drive every championship car, the ones still to be won too. small (a single
-// race, since 2.7.0): every other driver, half the field from the quickest
-// down, takes a small car instead (the Scoupe and the 106, in turn).
-function makeRoster(rng, small) {
-  const cars = CARS.filter(c => c.champ !== false), minis = CARS.filter(c => c.champ === false), order = [];
-  for (let i = 0, k = 0, m = 0; i < AI_DRIVERS.length; i++) {
-    order.push(small && i % 2 === 0 ? minis[m++ % minis.length] : cars[k++ % cars.length]);
-  }
+// drive every championship car, the ones still to be won too. field (a single
+// race): the cars from matchField, one per driver, quickest driver first.
+function makeRoster(rng, field) {
+  const cars = CARS.filter(c => c.champ !== false);
   return AI_DRIVERS.map((name, i) => {
-    const def = order[i];
+    const def = field ? field[i] : cars[i % cars.length];
     return {
       id: 'ai-' + i,
       name,
@@ -39,6 +35,77 @@ function makeRoster(rng, small) {
   });
 }
 
+// A single race's field (since 2.8.0), and a two-player race's, matched to
+// the players' cars on this track: a third of it the players' own models (in
+// turn), the rest shared by every car, theirs too, by how close its pace there
+// (PACE) is to a player's. A Viper meets fast cars, a small car the small cars
+// (now and then an Evo), and a car with no close rival on a track mostly its
+// own kind (an Evo on Summer, more Evos). Each car gets the whole places of
+// its share; the places left over are drawn by what is left of the shares,
+// so a car with a small share turns up now and then. Returns one car per
+// computer driver, shuffled over the drivers by rng.
+const FIELD_MATCH = {
+  OWN: 6,          // of the 19: the players' own models
+  SPREAD: 0.05,    // a car this much quicker or slower gets e^-1 of a twin's share
+  MIN: 0.1,        // a car with less than this share of a place stays out
+};
+function matchField(rng, defs, season) {
+  const pace = PACE[season.id];
+  const pool = CARS.map(c => {
+    const w = defs.reduce((s, def) => {
+      const d = (pace[c.id] - pace[def.id]) / pace[def.id] / FIELD_MATCH.SPREAD;
+      return s + Math.exp(-d * d);
+    }, 0);
+    return { def: c, w };
+  });
+  const total = pool.reduce((s, o) => s + o.w, 0);
+  const rest = AI_DRIVERS.length - FIELD_MATCH.OWN;
+  for (const o of pool) if (o.w / total * rest < FIELD_MATCH.MIN) o.w = 0;
+  const sum = pool.reduce((s, o) => s + o.w, 0);
+  for (const o of pool) { o.n = Math.floor(o.w / sum * rest); o.r = o.w / sum * rest - o.n; }
+  const field = [];
+  for (let k = 0; k < FIELD_MATCH.OWN; k++) field.push(defs[k % defs.length]);
+  for (const o of pool) for (let k = 0; k < o.n; k++) field.push(o.def);
+  while (field.length < AI_DRIVERS.length) {
+    let x = rng() * pool.reduce((s, o) => s + o.r, 0);
+    const o = pool.find(o => (x -= o.r) < 0) || pool.find(o => o.r > 0);
+    field.push(o.def);
+    o.r = 0;
+  }
+  for (let i = field.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [field[i], field[j]] = [field[j], field[i]];
+  }
+  return field;
+}
+
+// The computer drivers of a single race or a two-player race: the same names
+// and skills (from seed) on every season, in cars matched to the players'
+// on that season's track.
+function fieldRoster(seed, humans, season) {
+  return makeRoster(U.rng(seed), matchField(U.rng(seed + season.seed), humans.map(h => h.def), season));
+}
+
+// Development aid: each car's race alone on autopilot, per season, the
+// figures PACE (data.js) holds. Run measurePace() in the page console; it
+// takes a few seconds.
+function measurePace(skill = 0.85) {
+  const table = {};
+  for (const season of SEASONS) {
+    table[season.id] = {};
+    for (const def of CARS) {
+      const race = new Race({ season, humans: [{ id: 'pace', def, name: 'PACE' }], roster: [] });
+      const car = race.humans[0];
+      car.skill = skill;
+      race.state = 'running';
+      while (!car.finished && !car.out && race.time < 600) race.update(1 / 60, [race.aiControl(car)]);
+      table[season.id][def.id] = car.finished ? +car.finishTime.toFixed(1) : null;
+    }
+  }
+  console.table(table);
+  return table;
+}
+
 class Race {
   // opts: { season, stage, humans: [{id, def, manual, paint, name}], roster, attract, duel, mode }
   constructor(opts) {
@@ -47,7 +114,7 @@ class Race {
     this.surf = SURFACES[this.season.surface];
     this.track = trackFor(this.season);
     this.attract = !!opts.attract;
-    this.duel = !!opts.duel;          // two players, no computer cars, no records
+    this.duel = !!opts.duel;          // two players: no records (head to head or a full grid)
     this.mode = opts.mode || 'season';  // where its times come from (MODES in api/lib.php)
     this.cars = [];
     this.humans = [];

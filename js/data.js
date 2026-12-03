@@ -6,7 +6,7 @@
 //   minor – new features
 //   build – fixes and balance tweaks
 // Bump it with every deploy, tag the commit vX.Y.Z and add a CHANGELOG.md entry.
-const VERSION = '2.7.0';
+const VERSION = '2.8.0';
 
 // ---------------------------------------------------------------------------
 // World / projection constants
@@ -317,6 +317,17 @@ const SEASONS = [
     scenery: [['tree_summer', 3], ['cypress', 3], ['sunflowers', 3], ['haybale', 1], ['rock', 1]],
   },
 ];
+
+// Each car's pace on each season's track: a whole race alone, on autopilot at
+// 85% (seconds). A single race's field is matched to the player's car by it
+// (matchField in race.js). Re-measure with measurePace() in the page console
+// after a physics change, a new car or a new track, and paste the table here.
+const PACE = {
+  autumn: { lotus: 147.8, evo: 158.7, viper: 146.5, alpine: 147.7, zx: 148.8, porsche: 148.9, ferrari: 146.2, scoupe: 175.0, p106: 175.6 },
+  winter: { lotus: 139.6, evo: 141.0, viper: 143.7, alpine: 141.8, zx: 141.8, porsche: 138.8, ferrari: 139.0, scoupe: 161.2, p106: 160.0 },
+  spring: { lotus: 149.5, evo: 154.8, viper: 152.7, alpine: 151.3, zx: 151.4, porsche: 149.5, ferrari: 148.4, scoupe: 174.2, p106: 174.3 },
+  summer: { lotus: 166.2, evo: 180.5, viper: 162.4, alpine: 166.2, zx: 167.0, porsche: 168.5, ferrari: 163.7, scoupe: 197.2, p106: 199.7 },
+};
 
 // Nineteen computer drivers. Car model and skill are fixed for a championship.
 const AI_DRIVERS = [
