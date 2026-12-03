@@ -5,10 +5,10 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.8.0 (not yet deployed) |
+| Version | v2.8.0 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.7.0 on 2026-12-01; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.8.0 on 2026-12-03; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
