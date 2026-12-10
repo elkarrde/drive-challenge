@@ -157,6 +157,20 @@ const UI = {
 // A full-screen view shared by every screen that shows a race in the back.
 const FULL_VIEW = () => Render.makeView(0, 0, SCREEN_W, SCREEN_H, false);
 
+// The year-end Wrapped (the Profile page's wrapped/, ../players/wrapped/, as
+// in Super On-and-Off Road): from 7 December to the end of January the title
+// menu has YOUR <year>!, which opens it in a new tab when the browser allows
+// one (after a key or a tap), otherwise in this tab. It links back.
+const WRAPPED_URL = '../players/wrapped/';
+function yearHint(d = new Date()) {
+  if (d.getMonth() === 11 && d.getDate() >= 7) return 'YOUR ' + d.getFullYear() + '!';
+  if (d.getMonth() === 0) return 'YOUR ' + (d.getFullYear() - 1) + '!';
+  return null;
+}
+function openPage(url) {
+  if (!window.open(url, '_blank')) location.href = url;
+}
+
 // The hidden text field a phone types its name into.
 function nameField() {
   let f = document.getElementById('name');
@@ -242,6 +256,7 @@ class TitleScreen {
       else if (item === 'SOUND') Sfx.cycle();
       else if (item === 'MUSIC') Music.cycle();
       else if (item === 'HIGH SCORES') Game.go(new RecordsScreen());
+      else if (item === yearHint()) openPage(WRAPPED_URL);
       else {
         if (Input.phone) goFullscreen();
         Game.go(new SetupScreen(item === '2 PLAYERS' ? 2 : 1));
@@ -250,16 +265,20 @@ class TitleScreen {
   }
 
   // A phone has one player, big buttons, and buttons for the sound and music
-  // levels (M and N on a keyboard).
+  // levels (M and N on a keyboard). Around the new year, the Wrapped last.
   get items() {
-    return Input.phone ? ['1 PLAYER', 'HIGH SCORES', 'CONTROLS', 'SOUND', 'MUSIC'] : ['1 PLAYER', '2 PLAYERS', 'HIGH SCORES', 'CONTROLS'];
+    const items = Input.phone ? ['1 PLAYER', 'HIGH SCORES', 'CONTROLS', 'SOUND', 'MUSIC'] : ['1 PLAYER', '2 PLAYERS', 'HIGH SCORES', 'CONTROLS'];
+    const year = yearHint();
+    return year ? [...items, year] : items;
   }
 
   // The tap target of a menu item, in canvas pixels. On a phone 1 PLAYER is a
-  // wide button (its mode on it, ◄ ► at the ends) and the rest go in pairs below it.
+  // wide button (its mode on it, ◄ ► at the ends) and the rest go in pairs below
+  // it; the Wrapped, sixth, is a slim wide one under them.
   box(i) {
     if (Input.phone) {
       if (i === 0) return [40, 110, 440, 146];
+      if (i === 5) return [40, 236, 440, 260];
       const x = (i % 2) ? 40 : 244, y = 152 + ((i - 1) >> 1) * 42;
       return [x, y, x + 196, y + 36];
     }
@@ -279,23 +298,32 @@ class TitleScreen {
     if (Input.phone) {
       const values = { SOUND: VOLUME_STEPS[Sfx.vol][0], MUSIC: VOLUME_STEPS[Music.vol][0] };
       this.items.forEach((s, i) => {
-        const [x0, y0, x1, y1] = this.box(i);
-        UI.button(ctx, x0, y0, x1 - x0, y1 - y0, i ? s : SOLO_MODES[Game.soloMode], values[s], i === this.sel);
+        const [x0, y0, x1, y1] = this.box(i), on = i === this.sel;
+        if (i === 5) {   // the Wrapped: slim, its name in green
+          UI.button(ctx, x0, y0, x1 - x0, y1 - y0, '', null, on);
+          UI.text(ctx, s, (x0 + x1) / 2, y0 + 4, 16, on ? COL.title : COL.good);
+        } else UI.button(ctx, x0, y0, x1 - x0, y1 - y0, i ? s : SOLO_MODES[Game.soloMode], values[s], on);
       });
       const [x0, y0, x1] = this.box(0), c = this.sel === 0 ? COL.title : COL.text;
       UI.text(ctx, '◄', x0 + 12, y0 + 10, 16, c, 'left');
       UI.text(ctx, '►', x1 - 12, y0 + 10, 16, c, 'right');
-      UI.text(ctx, demoLine, SCREEN_W / 2, 248, 8, COL.dim);
-      UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
+      if (this.items.length > 5) UI.text(ctx, demoLine, SCREEN_W / 2, 272, 8, COL.dim);
+      else {
+        UI.text(ctx, demoLine, SCREEN_W / 2, 248, 8, COL.dim);
+        UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
+      }
     } else {
-      UI.panel(ctx, SCREEN_W / 2 - 140, 126, 280, 80);
+      const items = this.items, extra = (items.length - 4) * 17;
+      UI.panel(ctx, SCREEN_W / 2 - 140, 126, 280, 80 + extra);
       const modes = { '1 PLAYER': SOLO_MODES[Game.soloMode], '2 PLAYERS': DUO_MODES[Game.duoMode] };
-      UI.menu(ctx, this.items.map(s => modes[s] ? s + ': ' + modes[s] : s), this.sel, SCREEN_W / 2, 134, 17);
+      UI.menu(ctx, items.map(s => modes[s] ? s + ': ' + modes[s] : s), this.sel, SCREEN_W / 2, 134, 17);
+      // The Wrapped in green while it isn't chosen.
+      if (items[4] && this.sel !== 4) UI.text(ctx, '  ' + items[4] + '  ', SCREEN_W / 2, 134 + 4 * 17, 8, COL.good);
       if (this.sel < 2) {
         UI.text(ctx, '◄', SCREEN_W / 2 - 132, 134 + this.sel * 17, 8, COL.title, 'left');
         UI.text(ctx, '►', SCREEN_W / 2 + 132, 134 + this.sel * 17, 8, COL.title, 'right');
       }
-      UI.text(ctx, demoLine, SCREEN_W / 2, 214, 8, COL.dim);
+      UI.text(ctx, demoLine, SCREEN_W / 2, 214 + extra, 8, COL.dim);
       UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
       UI.text(ctx, 'M: MUSIC   N: SOUND   ESC: BACK / PAUSE', SCREEN_W / 2, 278, 8, COL.dim);
     }

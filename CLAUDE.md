@@ -50,7 +50,9 @@ Classic `<script>` files (not ES modules, so `file://` works) that share top-lev
 The records server is `api/`: `lib.php` (rules, storage, validation, merging players, the
 race log), `records.php` (public GET/POST, and the one-time `adopt`), `players.php` (the
 Profile page's contract, since 2.3.0; see below), `wrapped.php` (a player's year in review,
-since 2.4.0) and `admin.php` (password-protected deletes). Since 2.4.0 a POST may carry the
+since 2.4.0, for the Profile page's `../players/wrapped/`, which the title menu links as
+YOUR <year>! from 7 December to the end of January since 2.9.0: `yearHint()` in
+`js/screens.js`) and `admin.php` (password-protected deletes). Since 2.4.0 a POST may carry the
 race log's part: `race` (a race finished: season, car, place, time) or `unfinished` (left
 after GO: out of time, quit, retried, the tab closed; seconds driven, laps completed), sent by
 `submitRecords()` in `js/screens.js` (`raceLog()`; a closed tab through `sendBeacon` from

@@ -4,6 +4,13 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.9.0 — 2026-12-10
+
+- From 7 December to the end of January the title menu has YOUR 2026! (the year just
+  played), in green, which opens your year in review, the Wrapped on the Profile page, as in
+  Super On-and-Off Road. On a phone it is a slim button under SOUND and MUSIC.
+- Records are kept.
+
 ## 2.8.1 — 2026-12-10
 
 - The game opened on iso3200.org now goes to iso3200.net. Each domain kept its own player,
