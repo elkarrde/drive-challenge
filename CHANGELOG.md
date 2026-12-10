@@ -4,6 +4,14 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.9.1 — 2026-12-11
+
+- Two players choose their cars on the side they sit: player 2 (WASD) on the left, player 1
+  (the arrows) on the right. They were the other way round.
+- The game has an icon, for the browser tab and a phone's home screen: the red Lotus, from
+  behind, on the road at dusk. The same is on the Drive Challenge card of the Wrapped.
+- Records are kept.
+
 ## 2.9.0 — 2026-12-10
 
 - From 7 December to the end of January the title menu has YOUR 2026! (the year just

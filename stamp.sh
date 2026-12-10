@@ -17,7 +17,7 @@ stamp() {
   local file=$1 base=$2 tmp
   tmp=$(mktemp)
   cp "$file" "$tmp"
-  grep -oE '(href|src|url)\(?=?"[^"?#:]+\.(js|css|woff2)(\?v=[0-9a-f]*)?"' "$file" |
+  grep -oE '(href|src|url)\(?=?"[^"?#:]+\.(js|css|woff2|png)(\?v=[0-9a-f]*)?"' "$file" |
     grep -oE '"[^"]+"' | tr -d '"' | sort -u |
     while read -r ref; do
       local path=${ref%%\?*}

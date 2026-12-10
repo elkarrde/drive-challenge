@@ -582,8 +582,10 @@ class SetupScreen {
     ctx.fillRect(0, hz, SCREEN_W, SCREEN_H - hz);
 
     UI.text(ctx, 'CHOOSE YOUR CAR', SCREEN_W / 2, 6, 16, COL.title);
+    // Two players sit as their keys do: player 2 (WASD) on the left, player 1
+    // (the arrows) on the right.
     const pw = SCREEN_W / this.players;
-    this.slots.forEach((s, i) => this.drawSlot(ctx, s, i, i * pw, pw));
+    this.slots.forEach((s, i) => this.drawSlot(ctx, s, i, (this.players - 1 - i) * pw, pw));
     UI.back(ctx);
     const phone = Input.phone && this.solo;
     const help = phone ? (this.slots[0].edit ? 'TYPE YOUR NAME, THEN DONE' : 'TAP THE NAME TO RENAME · ◄ ► ANOTHER CAR')

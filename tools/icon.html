@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Drive Challenge's icon: the red Lotus, as the game paints it (CarPainters in
+  js/sprites.js), on the road at dusk. 104×104 game pixels, shown at 2× (208×208):
+  the game's apple-touch-icon and the Profile page's Wrapped card
+  (../players/icons/drive-challenge.png). ?size=32 and ?size=64, the favicons,
+  are the square around the car, scaled down as the game scales a distant car.
+  Serve the repo and screenshot this page at each size, e.g.:
+    python3 -m http.server 8000
+    google-chrome --headless=new --hide-scrollbars --window-size=208,208 --screenshot=icons/apple-touch-icon.png http://localhost:8000/tools/icon.html
+    google-chrome --headless=new --hide-scrollbars --window-size=64,64 --screenshot=icons/favicon-64.png 'http://localhost:8000/tools/icon.html?size=64'
+    google-chrome --headless=new --hide-scrollbars --window-size=32,32 --screenshot=icons/favicon-32.png 'http://localhost:8000/tools/icon.html?size=32'
+-->
+<html><head><meta charset="utf-8"><title>icon</title>
+<style>html, body { margin: 0; background: #000; } canvas { display: block; }</style>
+</head><body><canvas id="out"></canvas>
+<script src="../js/util.js"></script>
+<script src="../js/data.js"></script>
+<script src="../js/sprites.js"></script>
+<script>
+'use strict';
+const S = 104, HZ = 46;   // size, horizon
+const [art, x] = U.canvas(S, S);
+// Dusk: navy above, the sun gone down behind the hills.
+const bands = ['#12162a', '#1a1f3a', '#262848', '#3a2f52', '#5a3a55', '#86454f', '#b4573f', '#d9733a', '#f0944a'];
+const bh = HZ / bands.length;
+bands.forEach((c, i) => { x.fillStyle = c; x.fillRect(0, Math.floor(i * bh), S, Math.ceil(bh) + 1); });
+// The hills, a dark line of them.
+x.fillStyle = '#1e2436';
+for (let i = 0; i < S; i++) {
+  const h = 3 + Math.round(2.5 * Math.sin(i * 0.13) + 1.5 * Math.sin(i * 0.37 + 1));
+  x.fillRect(i, HZ - h, 1, h);
+}
+// The grass, in bands as the road's segments.
+for (let y = HZ; y < S; y++) {
+  const seg = Math.floor(Math.pow((y - HZ + 4) / 4, 0.75)) % 2;
+  x.fillStyle = seg ? '#2a5e34' : '#316b3b';
+  x.fillRect(0, y, S, 1);
+  // The road: narrow at the horizon, wider than the icon at the bottom.
+  const t = (y - HZ) / (S - HZ), half = 3 + t * 62, rumble = 1 + t * 7, cx = S / 2;
+  x.fillStyle = seg ? '#e8e8e8' : '#c8102e';
+  x.fillRect(Math.round(cx - half - rumble), y, Math.round(rumble), 1);
+  x.fillRect(Math.round(cx + half), y, Math.round(rumble), 1);
+  x.fillStyle = seg ? '#55596a' : '#5c6072';
+  x.fillRect(Math.round(cx - half), y, Math.round(2 * half), 1);
+  if (seg) { x.fillStyle = '#e8e8e8'; x.fillRect(Math.round(cx - 0.5 - t), y, Math.max(1, Math.round(1 + 2 * t)), 1); }
+}
+// The Lotus, from the game, with its shadow.
+const lotus = CARS.find(c => c.id === 'lotus');
+const car = Sprites.car(lotus, lotus.paint, 0, false);
+const bottom = S - 5;
+x.fillStyle = 'rgba(0,0,0,0.4)';
+x.fillRect(Math.round(S / 2 - car.width * 0.48), bottom - 3, Math.round(car.width * 0.96), 5);
+x.drawImage(car, Math.round(S / 2 - car.width / 2), bottom - car.height);
+
+// Out: the whole at 2×, or the car's square (the car, the road, the hills) scaled down.
+const size = +new URLSearchParams(location.search).get('size') || 208;
+const out = document.getElementById('out');
+out.width = out.height = size;
+const o = out.getContext('2d');
+if (size === 208) { o.imageSmoothingEnabled = false; o.drawImage(art, 0, 0, 208, 208); }
+else { o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(art, 4, 8, 96, 96, 0, 0, size, size); }
+</script>
+</body></html>

@@ -20,12 +20,12 @@ dry=()
 
 ./stamp.sh --check
 
-if [[ -n "$(git status --porcelain -- index.html css js fonts api)" ]]; then
+if [[ -n "$(git status --porcelain -- index.html css js fonts icons api)" ]]; then
   echo "warning: uncommitted changes in the game files; deploying the working copy" >&2
 fi
 
 rclone sync . "$REMOTE" "${dry[@]}" -v --checkers 1 --transfers 1 \
-  --include "/index.html" --include "/.htaccess" --include "/css/**" --include "/js/**" --include "/fonts/**" \
+  --include "/index.html" --include "/.htaccess" --include "/css/**" --include "/js/**" --include "/fonts/**" --include "/icons/**" \
   --include "/api/*.php" --include "/api/data/.htaccess" \
   2>&1 | grep -E "Copied|Deleted|Updated|Skipped|ERROR|NOTICE|There was nothing" | grep -vE "NOTICE: *$" || true
 

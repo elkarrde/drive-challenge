@@ -16,7 +16,7 @@ human car on autopilot (see "Balance" below). When testing in a browser, disable
 cache — stale `js/*.js` files are easy to mistake for bugs.
 
 Asset links in `index.html` (and the font URL in `css/style.css`) carry `?v=<content
-hash>`. Run `./stamp.sh` after changing any file under `js/`, `css/` or `fonts/`, and
+hash>`. Run `./stamp.sh` after changing any file under `js/`, `css/`, `fonts/` or `icons/`, and
 before committing; `./stamp.sh --check` verifies. New script tags get a hash on the next run.
 
 Deploy with `./deploy.sh` (FTPS via rclone `ftp_iso3200.net`). That remote is rooted at
@@ -52,7 +52,8 @@ race log), `records.php` (public GET/POST, and the one-time `adopt`), `players.p
 Profile page's contract, since 2.3.0; see below), `wrapped.php` (a player's year in review,
 since 2.4.0, for the Profile page's `../players/wrapped/`, which the title menu links as
 YOUR <year>! from 7 December to the end of January since 2.9.0: `yearHint()` in
-`js/screens.js`) and `admin.php` (password-protected deletes). Since 2.4.0 a POST may carry the
+`js/screens.js`; the Wrapped's look for this game is in the Profile repo, and its card has
+the red Lotus of `icons/`) and `admin.php` (password-protected deletes). Since 2.4.0 a POST may carry the
 race log's part: `race` (a race finished: season, car, place, time) or `unfinished` (left
 after GO: out of time, quit, retried, the tab closed; seconds driven, laps completed), sent by
 `submitRecords()` in `js/screens.js` (`raceLog()`; a closed tab through `sendBeacon` from
@@ -61,6 +62,10 @@ sent in `times` (it starts with the records table's personal bests). It uses SQL
 is git-ignored except its `.htaccess`, and which the deploy never touches. To test it, serve
 the repo with PHP (the local PHP has no SQLite; use the official image):
 `docker run --rm -u $(id -u):$(id -g) -v $PWD:/app -p 8099:8099 php:8.3-cli php -S 0.0.0.0:8099 -t /app`.
+
+The icons (`icons/`: the favicons, 32 and 64, and the apple-touch-icon, 208, also the Wrapped
+card's `../players/icons/drive-challenge.png`) are the red Lotus on the road at dusk, drawn
+from the game's own sprite by `tools/icon.html` (not deployed; its comment has the commands).
 
 Rendering is at 480×300 and scaled up with `image-rendering: pixelated`. `Render.world()`
 draws in view-local coordinates — the caller translates and clips (see `RaceScreen.draw`).
