@@ -25,7 +25,7 @@ if [[ -n "$(git status --porcelain -- index.html css js fonts api)" ]]; then
 fi
 
 rclone sync . "$REMOTE" "${dry[@]}" -v --checkers 1 --transfers 1 \
-  --include "/index.html" --include "/css/**" --include "/js/**" --include "/fonts/**" \
+  --include "/index.html" --include "/.htaccess" --include "/css/**" --include "/js/**" --include "/fonts/**" \
   --include "/api/*.php" --include "/api/data/.htaccess" \
   2>&1 | grep -E "Copied|Deleted|Updated|Skipped|ERROR|NOTICE|There was nothing" | grep -vE "NOTICE: *$" || true
 

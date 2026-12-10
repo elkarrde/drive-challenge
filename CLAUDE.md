@@ -21,6 +21,9 @@ before committing; `./stamp.sh --check` verifies. New script tags get a hash on 
 
 Deploy with `./deploy.sh` (FTPS via rclone `ftp_iso3200.net`). That remote is rooted at
 the whole site's web root, so never point rclone anywhere but `drive-challenge/`.
+The folder's `.htaccess` (deployed too) sends the game on iso3200.org, a different website
+that serves this folder too, to iso3200.net (302; not `api/`): each domain has its own
+`localStorage`, so its own player.
 
 ## Architecture
 

@@ -1,0 +1,7 @@
+# The game lives on iso3200.net. iso3200.org is another website that happens to serve
+# this folder too, and each domain keeps its own browser storage (so its own player):
+# send the game's pages to .net. api/ stays put, so a tab already open on .org can
+# still post its times.
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^(www\.)?iso3200\.org$ [NC]
+RewriteRule ^(?!api/)(.*)$ https://iso3200.net/drive-challenge/$1 [R=302,L]

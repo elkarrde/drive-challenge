@@ -4,6 +4,14 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.8.1 — 2026-12-10
+
+- The game opened on iso3200.org now goes to iso3200.net. Each domain kept its own player,
+  so times set on .org went to a second, unlinked driver (link the two on the Profile page
+  to bring them together). The records server answers on both, so a tab left open on .org
+  still saves its times.
+- Records are kept.
+
 ## 2.8.0 — 2026-12-03
 
 - A single race's computer drivers now drive cars matched to yours on that track: about a
