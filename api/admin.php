@@ -82,6 +82,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <style>
     /* Press Start 2P by Cody "CodeMan38" Boisclair, SIL Open Font License 1.1 (fonts/OFL.txt) */
     @font-face { font-family: "Press Start 2P"; src: url("../fonts/press-start-2p.woff2") format("woff2"); font-display: swap; }
+    /* Big Shoulders by the Big Shoulders Project Authors, SIL Open Font License 1.1 (fonts/OFL-big-shoulders.txt):
+       variable, 100–900, latin and latin-ext. The Wrapped's Drive Challenge slides use it too. */
+    @font-face { font-family: "Big Shoulders"; src: url("../fonts/big-shoulders-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    @font-face { font-family: "Big Shoulders"; src: url("../fonts/big-shoulders-latin-ext.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
     /* The title screen's night: navy, yellow and cyan; a colour per season. */
     :root {
       --bg: #eceff6; --paper: #fbfcff; --ink: #12162a; --muted: #5a6380; --line: #d3d8e6; --soft: #e4e8f2;
@@ -90,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       --lotus: #c8102e; --evo: #f0f0ea; --viper: #14704a; --alpine: #1d4fa8; --zx: #b4b9c2; --porsche: #f0c419;
       --ferrari: #d0181c; --scoupe: #2450a8; --p106: #e8e8e2;
       --pixel: "Press Start 2P", "Courier New", monospace;
-      --body: system-ui, "Segoe UI", Roboto, sans-serif;
+      --body: "Big Shoulders", system-ui, "Segoe UI", Roboto, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -101,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body); }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--body); }
     /* A chequered flag along the top. */
     body::before { content: ""; display: block; height: 8px;
       background: repeating-conic-gradient(var(--ink) 0 25%, var(--bg) 0 50%) 0 0 / 8px 8px; opacity: .85; }
@@ -145,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     .fact { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--players)); border-radius: 8px;
       padding: 12px 14px; display: grid; gap: 8px; align-content: start; }
     .fact b { font: 17px/1.2 var(--pixel); }
-    .fact span { color: var(--muted); font-size: 13px; }
+    .fact span { color: var(--muted); font-size: 14px; }
     .scroll { overflow-x: auto; }
     table { border-collapse: collapse; width: 100%; }
     th { text-align: left; font: 600 11px/1.2 var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted);

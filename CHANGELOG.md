@@ -4,6 +4,12 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.9.2 — 2026-12-11
+
+- The admin's text is in Big Shoulders, as are Drive Challenge's slides in the Wrapped (whose
+  big titles are back in the game's pixel font).
+- Records are kept.
+
 ## 2.9.1 — 2026-12-11
 
 - Two players choose their cars on the side they sit: player 2 (WASD) on the left, player 1

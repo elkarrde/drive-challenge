@@ -65,7 +65,9 @@ the repo with PHP (the local PHP has no SQLite; use the official image):
 
 The icons (`icons/`: the favicons, 32 and 64, and the apple-touch-icon, 208, also the Wrapped
 card's `../players/icons/drive-challenge.png`) are the red Lotus on the road at dusk, drawn
-from the game's own sprite by `tools/icon.html` (not deployed; its comment has the commands).
+from the game's own sprite by `tools/icon.html` (not deployed; its comment has the commands). `fonts/big-shoulders-*.woff2`
+(OFL) is the admin's text font, and the Wrapped's for this game; the game itself uses only
+Press Start 2P.
 
 Rendering is at 480×300 and scaled up with `image-rendering: pixelated`. `Render.world()`
 draws in view-local coordinates — the caller translates and clips (see `RaceScreen.draw`).
