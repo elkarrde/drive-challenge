@@ -122,3 +122,10 @@ autopilot (headless Node, 5 fields per car and season): at 85% every car finishe
 106 finish 4th–11th, a Viper and a Scoupe together 2nd–10th and 13th–18th. Checked in
 headless Chrome: the title (both modes), the stage card, a two-player full-grid race to the
 results and the score. Needs a hand play-test.
+
+2.9.0–2.9.2 (2026-12-10/11): YOUR 2026! on the title menu (7 December to the end of January)
+opens the Profile page's Wrapped; two players choose their cars on the side they sit (WASD
+left, arrows right); the red Lotus icon (favicons, home screen; `tools/icon.html`); the admin's
+text in Big Shoulders. The Wrapped's Drive Challenge look (wash from the bottom, Big Shoulders,
+the Lotus on the card) is in the Profile repo. All hand-tested by the user on the live site,
+with a two-player HEAD TO HEAD race; a two-player RACE and a single race of 2.8.0 still wait.
