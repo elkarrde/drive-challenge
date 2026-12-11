@@ -128,4 +128,6 @@ opens the Profile page's Wrapped; two players choose their cars on the side they
 left, arrows right); the red Lotus icon (favicons, home screen; `tools/icon.html`); the admin's
 text in Big Shoulders. The Wrapped's Drive Challenge look (wash from the bottom, Big Shoulders,
 the Lotus on the card) is in the Profile repo. All hand-tested by the user on the live site,
-with a two-player HEAD TO HEAD race; a two-player RACE and a single race of 2.8.0 still wait.
+with a two-player HEAD TO HEAD race. 2.8.0 hand-tested too (2026-12-11): single races and the
+championship work, every car in the championship, the Scoupe and the 106 in single races. Still
+untested by hand: a two-player RACE (full grid), and the Scoupe and the 106 in two-player.
