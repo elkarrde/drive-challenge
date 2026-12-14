@@ -24,10 +24,11 @@ if [[ -n "$(git status --porcelain -- index.html css js fonts icons api)" ]]; th
   echo "warning: uncommitted changes in the game files; deploying the working copy" >&2
 fi
 
+# The `|| true` covers only the greps (no lines to show is fine): a failed rclone must stop the script.
 rclone sync . "$REMOTE" "${dry[@]}" -v --checkers 1 --transfers 1 \
   --include "/index.html" --include "/.htaccess" --include "/css/**" --include "/js/**" --include "/fonts/**" --include "/icons/**" \
   --include "/api/*.php" --include "/api/data/.htaccess" \
-  2>&1 | grep -E "Copied|Deleted|Updated|Skipped|ERROR|NOTICE|There was nothing" | grep -vE "NOTICE: *$" || true
+  2>&1 | { grep -E "Copied|Deleted|Updated|Skipped|ERROR|CRITICAL|Failed|NOTICE|There was nothing" | grep -vE "NOTICE: *$" || true; }
 
 if ((${#dry[@]} == 0)); then
   code=$(curl -s -o /dev/null -w '%{http_code}' "$URL")
