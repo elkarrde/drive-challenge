@@ -17,6 +17,8 @@
 - [ ] Hand play-test a two-player RACE (full grid), and the Scoupe and the 106 in two-player
 - [x] The Wrapped: YOUR 2026! on the title (2.9.0), Drive Challenge's own look on the Profile
       page; the Lotus icon (2.9.1); hand-tested 2026-12-11
+- [x] The admin's latest races as a browser widget, relative dates, deletes that ask first
+      (2.9.3); the widget works in Vivaldi, 2026-12-14
 - [ ] Time Attack (a third 1 PLAYER mode; the Scoupe is meant for it too)
 - [x] Chiptune music per season (M steps the music level, N the sound)
 - [x] Rename players (profile UUID + name in `localStorage`; AI and duplicate names blocked)

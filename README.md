@@ -68,6 +68,10 @@ times an hour. Bad entries can be removed at `api/admin.php`, whose password has
     'players_notify' => 'https://iso3200.net/players/api/notify.php'];
 ```
 
+`api/admin.php?view=latest` shows only the latest races, for a browser widget such as
+Vivaldi's Webpage widget: it takes the widget's colours, refreshes every minute and stays
+signed in for 90 days.
+
 Without `players_secret`, `api/players.php` (the Profile page's side) is switched off; without
 `players_notify`, nobody hears on Telegram that their record was taken.
 
