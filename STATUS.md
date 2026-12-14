@@ -5,10 +5,10 @@
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.9.3 (not deployed yet) |
+| Version | v2.9.3 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.9.2 on 2026-12-11; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.9.3 on 2026-12-14; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -136,4 +136,5 @@ untested by hand: a two-player RACE (full grid), and the Scoupe and the 106 in t
 Tested on a copy in PHP 8.3 Docker and headless Chrome: the widget at 330 and 620 px with and
 without Vivaldi's colours, its refresh and sign-in (a changed cookie opens nothing, logging out
 ends it), dates across midnight and both clock changes, and every delete, cancelled and confirmed.
+Live database backed up first (`api/data/backups/records-2026-12-14-pre-v2.9.3.sqlite` and Filen).
 Not yet tried in Vivaldi itself.
