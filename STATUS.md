@@ -137,4 +137,4 @@ Tested on a copy in PHP 8.3 Docker and headless Chrome: the widget at 330 and 62
 without Vivaldi's colours, its refresh and sign-in (a changed cookie opens nothing, logging out
 ends it), dates across midnight and both clock changes, and every delete, cancelled and confirmed.
 Live database backed up first (`api/data/backups/records-2026-12-14-pre-v2.9.3.sqlite` and Filen).
-Not yet tried in Vivaldi itself.
+The widget works in Vivaldi (2026-12-14).
