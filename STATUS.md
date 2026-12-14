@@ -1,11 +1,11 @@
 # Status
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-14*
 
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.9.2 |
+| Version | v2.9.3 (not deployed yet) |
 | Build | n/a |
 | Tests | none |
 | Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.9.2 on 2026-12-11; records API since 2026-10-19) |
@@ -131,3 +131,9 @@ the Lotus on the card) is in the Profile repo. All hand-tested by the user on th
 with a two-player HEAD TO HEAD race. 2.8.0 hand-tested too (2026-12-11): single races and the
 championship work, every car in the championship, the Scoupe and the 106 in single races. Still
 untested by hand: a two-player RACE (full grid), and the Scoupe and the 106 in two-player.
+
+2.9.3 (admin only): the latest races as a browser widget, relative dates, deletes that ask first.
+Tested on a copy in PHP 8.3 Docker and headless Chrome: the widget at 330 and 620 px with and
+without Vivaldi's colours, its refresh and sign-in (a changed cookie opens nothing, logging out
+ends it), dates across midnight and both clock changes, and every delete, cancelled and confirmed.
+Not yet tried in Vivaldi itself.

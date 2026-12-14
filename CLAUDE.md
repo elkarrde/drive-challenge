@@ -53,7 +53,8 @@ Profile page's contract, since 2.3.0; see below), `wrapped.php` (a player's year
 since 2.4.0, for the Profile page's `../players/wrapped/`, which the title menu links as
 YOUR <year>! from 7 December to the end of January since 2.9.0: `yearHint()` in
 `js/screens.js`; the Wrapped's look for this game is in the Profile repo, and its card has
-the red Lotus of `icons/`) and `admin.php` (password-protected deletes). Since 2.4.0 a POST may carry the
+the red Lotus of `icons/`) and `admin.php` (password-protected deletes; `?view=latest`, since 2.9.3, is only the latest races,
+for a browser widget, with its own 90-day sign-in cookie; its one script per view is let through by hash). Since 2.4.0 a POST may carry the
 race log's part: `race` (a race finished: season, car, place, time) or `unfinished` (left
 after GO: out of time, quit, retried, the tab closed; seconds driven, laps completed), sent by
 `submitRecords()` in `js/screens.js` (`raceLog()`; a closed tab through `sendBeacon` from
@@ -66,7 +67,8 @@ the repo with PHP (the local PHP has no SQLite; use the official image):
 The icons (`icons/`: the favicons, 32 and 64, and the apple-touch-icon, 208, also the Wrapped
 card's `../players/icons/drive-challenge.png`) are the red Lotus on the road at dusk, drawn
 from the game's own sprite by `tools/icon.html` (not deployed; its comment has the commands). `fonts/big-shoulders-*.woff2`
-(OFL) is the admin's text font, and the Wrapped's for this game; the game itself uses only
+(OFL) is the admin's text font, and the Wrapped's for this game; `fonts/noto-emoji-admin.woff2`
+(OFL) has only the admin's two symbols, 📱 and ⌨; the game itself uses only
 Press Start 2P.
 
 Rendering is at 480×300 and scaled up with `image-rendering: pixelated`. `Render.world()`

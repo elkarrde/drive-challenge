@@ -4,6 +4,16 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.9.3 — 2026-12-14
+
+- The admin has a page with only the latest races (`api/admin.php?view=latest`), for a
+  browser widget such as Vivaldi's: in the widget's colours, up to date every minute, and
+  signed in for 90 days, for that list only.
+- The admin's dates say how long ago ("3 hours ago", "yesterday", "12 days ago"), up to 30 days.
+- Deletes in the admin ask first and say exactly what goes; deleting everything of a player's
+  is in a menu beside Delete. Touch and keys are icons.
+- Nothing changes in the game. Records are kept.
+
 ## 2.9.2 — 2026-12-11
 
 - The admin's text is in Big Shoulders, as are Drive Challenge's slides in the Wrapped (whose

@@ -3,21 +3,84 @@
 // Game admin: log in with the password whose hash is in data/config.php,
 // then see the players and each season's tables, and delete single entries or
 // everything from one player. Tabs are links (?tab=players, a season, or
-// champ): the page runs no scripts, and its forms post back to the tab
-// they're on. (Super On-and-Off Road's admin, cut down: no switches, notes or
-// recovery here; merges come from the Profile page.)
+// champ), and its forms post back to the tab they're on. The page runs one
+// small script (ADMIN_JS: asks before a delete, places the menus), let through
+// by its hash; the Content-Security-Policy stops every other. (Super On-and-Off
+// Road's admin, cut down: no switches, notes or recovery here; merges come from
+// the Profile page.)
+// ?view=latest (since 2.9.3) is only the latest races, for a small window such
+// as Vivaldi's Webpage widget: it wears the theme the widget shares (--colorBg,
+// --colorFg, --colorHighlightBg, --radius), brings itself up to date (LATEST_JS)
+// and stays signed in, for that list and nothing else (latest_key()).
 // ---------------------------------------------------------------------------
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'self'");
+// A button with data-confirm asks first; a menu (popover) opens under its arrow, and
+// closes when the page scrolls away from under it.
+const ADMIN_JS = <<<'JS'
+document.addEventListener('submit', e => {
+  const ask = e.submitter && e.submitter.dataset.confirm;
+  if (ask && !confirm(ask)) e.preventDefault();
+});
+const menus = document.querySelectorAll('.menu');
+menus.forEach(m => m.addEventListener('toggle', e => {
+  if (e.newState !== 'open') return;
+  const b = document.querySelector('[popovertarget="' + m.id + '"]').getBoundingClientRect();
+  const below = b.bottom + 4 + m.offsetHeight <= innerHeight;
+  m.style.left = Math.max(8, b.right - m.offsetWidth) + 'px';
+  m.style.top = (below ? b.bottom + 4 : b.top - 4 - m.offsetHeight) + 'px';
+}));
+addEventListener('scroll', () => menus.forEach(m => m.matches(':popover-open') && m.hidePopover()), true);
+JS;
+// The latest races, fetched again every minute while they can be seen; greyed while they can't be had.
+const LATEST_JS = <<<'JS'
+const list = document.querySelector('main');
+const load = async () => {
+  if (!list || document.hidden) return;
+  try {
+    const r = await fetch(location.href, { cache: 'no-store' });
+    if (!r.ok) throw r.status;
+    const now = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('main');
+    if (!now) return location.reload();
+    if (now.innerHTML !== list.innerHTML) list.innerHTML = now.innerHTML;
+    list.classList.remove('stale');
+  } catch { list.classList.add('stale'); }
+};
+setInterval(load, 60000);
+document.addEventListener('visibilitychange', load);
+JS;
+$latest = ($_GET['view'] ?? '') === 'latest';
+$script = $latest ? LATEST_JS : ADMIN_JS;
+header("Content-Security-Policy: default-src 'none'; script-src 'sha256-" . base64_encode(hash('sha256', $script, true))
+    . "'; " . ($latest ? "connect-src 'self'; " : '') . "style-src 'unsafe-inline'; font-src 'self'; form-action 'self'");
 
 $hash = config()['admin_hash'] ?? '';
 if ($hash === '') {
     http_response_code(503);
     exit('Admin is not configured (data/config.php).');
+}
+
+// The latest races' own sign-in: a cookie that opens ?view=latest and nothing else,
+// so a widget needn't ask for the password every day. Signed with the password's
+// hash: a new password ends them all; logging out ends this browser's.
+const LATEST_COOKIE = 'dcadminlatest';
+const LATEST_DAYS = 90;
+function latest_key(int $until, string $hash): string
+{
+    return $until . '.' . hash_hmac('sha256', 'latest|' . $until, $hash);
+}
+function latest_until(string $hash): int   // until when this browser's is good; 0: it isn't
+{
+    $c = $_COOKIE[LATEST_COOKIE] ?? '';
+    $until = is_string($c) ? (int)$c : 0;
+    return $until > time() && hash_equals(latest_key($until, $hash), $c) ? $until : 0;
+}
+function latest_cookie(string $value, int $until): void
+{
+    setcookie(LATEST_COOKIE, $value, ['expires' => $until, 'path' => dirname($_SERVER['SCRIPT_NAME']) . '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
 }
 
 // The host's default session directory doesn't keep sessions, so they live
@@ -34,7 +97,7 @@ $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $msg = '';
 $tab = (string)($_GET['tab'] ?? 'players');
 if ($tab !== 'players' && $tab !== 'champ' && !in_array($tab, SEASONS, true)) $tab = 'players';
-$self = 'admin.php?tab=' . rawurlencode($tab);
+$self = $latest ? 'admin.php?view=latest' : 'admin.php?tab=' . rawurlencode($tab);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($csrf, (string)($_POST['csrf'] ?? ''))) {
@@ -46,6 +109,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (password_verify((string)($_POST['password'] ?? ''), $hash)) {
             session_regenerate_id(true);
             $_SESSION['admin'] = true;
+            if ($latest) {   // not a page that came from a form: it reloads itself
+                header('Location: ' . $self, true, 303);
+                exit;
+            }
         } else {
             sleep(2);
             $msg = 'Wrong password.';
@@ -53,6 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'logout') {
         $_SESSION = [];
         session_destroy();
+        latest_cookie('', 1);
         header('Location: admin.php');
         exit;
     } elseif (!empty($_SESSION['admin'])) {
@@ -72,13 +140,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+// The newest races of everyone. done: 1 a race finished, 0 one left unfinished,
+// 2 a two-player race; mode: the championship or a single race (MODES, since
+// 2.6.0). Both rows of a two-player race have the same second, so the order
+// goes on to the uuid: it never changes between two looks.
+function latest_races(PDO $db, int $n): array
+{
+    return $db->query("SELECT x.*, COALESCE(p.name, '?') AS name FROM (
+            SELECT uuid, season, car, place, time, laps, created, 1 AS done, mode FROM races
+            UNION ALL SELECT uuid, season, car, NULL, time, laps, created, 0, mode FROM unfinished
+            UNION ALL SELECT uuid, season, car, place, time, laps, created, 2, 'duel' FROM duels
+        ) x LEFT JOIN players p ON p.uuid = x.uuid
+        ORDER BY x.created DESC, x.done, x.uuid LIMIT $n")->fetchAll();
+}
+
+$seen = false;   // may this browser see the latest races?
+if ($latest) {
+    $until = latest_until($hash);
+    $seen = !empty($_SESSION['admin']) || $until > 0;
+    if ($seen && $until < time() + (LATEST_DAYS - 1) * 86400) {
+        $until = time() + LATEST_DAYS * 86400;
+        latest_cookie(latest_key($until, $hash), $until);
+    }
+}
 ?><!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Drive Challenge Admin</title>
+  <title><?= $latest ? 'Drive Challenge races' : 'Drive Challenge Admin' ?></title>
   <style>
     /* Press Start 2P by Cody "CodeMan38" Boisclair, SIL Open Font License 1.1 (fonts/OFL.txt) */
     @font-face { font-family: "Press Start 2P"; src: url("../fonts/press-start-2p.woff2") format("woff2"); font-display: swap; }
@@ -88,6 +180,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
     @font-face { font-family: "Big Shoulders"; src: url("../fonts/big-shoulders-latin-ext.woff2") format("woff2"); font-weight: 100 900; font-display: swap;
       unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+    /* Noto Emoji, SIL Open Font License 1.1 (fonts/OFL-noto-emoji.txt): only the two symbols
+       $how uses; a new one needs the font fetched again (Google Fonts, &text=). */
+    @font-face { font-family: "Noto Emoji"; src: url("../fonts/noto-emoji-admin.woff2") format("woff2"); font-weight: 500; font-display: swap; }
     /* The title screen's night: navy, yellow and cyan; a colour per season. */
     :root {
       --bg: #eceff6; --paper: #fbfcff; --ink: #12162a; --muted: #5a6380; --line: #d3d8e6; --soft: #e4e8f2;
@@ -119,6 +214,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     h2 { margin: 0; font: 700 18px/1.2 var(--body); }
     .links { display: flex; gap: 16px; align-items: center; font-weight: 600; }
     .muted { color: var(--muted); }
+    time { white-space: nowrap; }
+    .how { font: 500 18px/1 "Noto Emoji", sans-serif; vertical-align: -3px; color: var(--ink); cursor: help; }
     .num { font-variant-numeric: tabular-nums; text-align: right; }
     code { font-size: 12px; color: var(--muted); }
     button { font: 600 13px/1 var(--body); cursor: pointer; border-radius: 6px; padding: 7px 11px;
@@ -130,6 +227,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     button.danger:hover { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--paper)); }
     button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
     button.quiet:hover { color: var(--ink); border-color: var(--line); }
+    /* Delete, and more under its arrow. */
+    .split { display: inline-flex; white-space: nowrap; }
+    .split form.inline { display: flex; }
+    .split form button { border-radius: 6px 0 0 6px; }
+    .split .arrow { border-radius: 0 6px 6px 0; border-left: 0; }
+    .menu { position: fixed; inset: auto; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
+    td.acts .menu button { font-size: 14px; padding: 8px 12px; }
     form.inline { display: inline; }
     .msg { margin: 0; padding: 10px 14px; border-radius: 8px; background: var(--paper); border-left: 4px solid var(--good); font-weight: 600; }
     .msg.error { border-left-color: var(--bad); }
@@ -181,33 +285,121 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     .login input:focus { outline: 2px solid var(--link); outline-offset: 1px; }
     .login button { padding: 10px 18px; font-size: 15px; }
     .note { margin: 0; font-size: 13px; }
+<?php if ($latest): ?>
+    /* In the colours Vivaldi shares with a widget, or the page's own without them. */
+    :root { --body: system-ui, sans-serif; --page: var(--colorBg, var(--paper)); --text: var(--colorFg, var(--ink)); --dim: color-mix(in srgb, var(--text) 68%, var(--page)); }
+    html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 30%, var(--page)) transparent; }
+    body { background: var(--page); color: var(--text); font: 13px/1.35 system-ui, sans-serif; }
+    body::before { content: none; }
+    .latest { list-style: none; margin: 0; padding: 4px 6px; container-type: inline-size; }
+    .latest li { display: grid; grid-template: "name ago" "stage result" / 1fr auto; gap: 1px 12px; padding: 6px 8px; border-radius: var(--radius, 4px); }
+    .latest li:hover { background: color-mix(in srgb, var(--text) 7%, var(--page)); }
+    .latest .name { grid-area: name; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .latest .stage { grid-area: stage; color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .latest .stage::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: color-mix(in srgb, var(--c) 80%, var(--text)); }
+    .latest .num { grid-area: result; }
+    .latest .tag { font-size: 10px; padding: 2px 4px; margin: 0 2px 0 0; background: color-mix(in srgb, var(--text) 12%, var(--page)); color: var(--dim); }
+    .latest .tag.dnf { color: color-mix(in srgb, var(--bad) 65%, var(--text)); }
+    .latest .tag.win { background: var(--colorHighlightBg, var(--accent)); color: var(--colorHighlightFg, var(--accent-ink)); }
+    .latest .ago { grid-area: ago; color: var(--dim); text-align: right; }
+    .latest .empty, .small { color: var(--dim); font-weight: 400; }
+    @container (min-width: 480px) { .latest li { grid-template: "name stage result ago" / 1fr 1.1fr 12em 8em; } }
+    .stale { opacity: .5; }
+    .small { margin: 0; padding: 2px 14px 10px; font-size: 12px; }
+    .small a { color: inherit; }
+    .login { border: 0; background: none; box-shadow: none; margin: 0 auto; }
+    .login h1 { font: 600 15px/1.3 system-ui, sans-serif; margin: 0; }
+    .login input { background: var(--page); color: var(--text); border-color: var(--dim); }
+    .login .muted { color: var(--dim); }
+    .login .go { background: var(--colorHighlightBg, var(--accent)); border-color: transparent; color: var(--colorHighlightFg, var(--accent-ink)); }
+<?php endif ?>
   </style>
 </head>
 <body>
 <?php
   // Small helpers for the page.
   $hidden = fn(array $f) => implode('', array_map(fn($k) => '<input type="hidden" name="' . $h($k) . '" value="' . $h($f[$k]) . '">', array_keys($f)));
-  $button = fn(string $action, string $label, array $f = [], string $class = '') =>
+  // $ask: what the browser asks first (confirm()), for what can't be undone.
+  $button = fn(string $action, string $label, array $f = [], string $class = '', string $ask = '') =>
       '<form method="post" action="' . $h($self) . '" class="inline">' . $hidden(['csrf' => $csrf] + $f)
-      . '<button name="action" value="' . $h($action) . '"' . ($class ? ' class="' . $h($class) . '"' : '') . '>' . $h($label) . '</button></form>';
+      . '<button name="action" value="' . $h($action) . '"' . ($class ? ' class="' . $h($class) . '"' : '') . ($ask !== '' ? ' data-confirm="' . $h($ask) . '"' : '') . '>' . $h($label) . '</button></form>';
   $time = fn($v) => ($v >= 60 ? intdiv((int)$v, 60) . ':' . str_pad(number_format(fmod((float)$v, 60), 2), 5, '0', STR_PAD_LEFT) : number_format((float)$v, 2));
   $short = ['lotus' => 'Lotus', 'evo' => 'Evo', 'viper' => 'Viper', 'alpine' => 'A610', 'zx' => '300ZX', 'porsche' => '968',
       'ferrari' => '348', 'scoupe' => 'Scoupe', 'p106' => '106'];
   $car = fn($id) => '<span class="car" style="--c: var(--' . $h($id) . ')" title="' . $h(CAR_NAMES[$id] ?? $id) . '"><i></i>'
       . $h($short[$id] ?? $id) . '</span>';
   $season = fn($id) => '<span class="season" style="--c: var(--' . $h($id) . ')"><span class="dot"></span>' . $h(SEASON_NAMES[$id] ?? $id) . '</span>';
-  $ago = function ($stamp) {
-      if (!$stamp) return '–';
-      $s = time() - strtotime($stamp . ' UTC');
-      return $s < 90 ? 'just now' : ($s < 5400 ? round($s / 60) . ' min ago' : ($s < 172800 ? round($s / 3600) . ' h ago' : substr($stamp, 0, 10)));
+  // How it was driven, as an icon (Noto Emoji, its two symbols only) that says it in words too.
+  $how = fn(bool $touch) => $touch ? '<span class="how" role="img" aria-label="touch screen" title="touch screen">📱</span>'
+      : '<span class="how" role="img" aria-label="keyboard or gamepad" title="keyboard or gamepad">⌨</span>';
+  // A date as HTML: how long ago within 30 days, by the calendar in LOCAL_TZ, with the full
+  // date as a tooltip; older (or in the future) the day. $d: a stored moment (UTC,
+  // Y-m-d H:i:s) or a day (Y-m-d).
+  $ago = function (?string $d, ?int $now = null) use ($h): string {
+      if ($d === null || $d === '') return '–';
+      $tz = new DateTimeZone(LOCAL_TZ);
+      $isDay = strlen($d) === 10;
+      $t = $isDay ? new DateTimeImmutable($d . ' 12:00', $tz) : (new DateTimeImmutable($d, new DateTimeZone('UTC')))->setTimezone($tz);
+      $n = (new DateTimeImmutable('@' . ($now ?? time())))->setTimezone($tz);
+      $day = $t->format('Y-m-d');
+      $full = $isDay ? $day : $t->format('Y-m-d H:i');
+      // Whole days apart, whatever the clocks do.
+      $days = intdiv(strtotime($n->format('Y-m-d') . ' UTC') - strtotime($day . ' UTC'), 86400);
+      $min = max(0, intdiv($n->getTimestamp() - $t->getTimestamp(), 60));
+      $many = fn(int $x, string $what) => $x . ' ' . $what . ($x === 1 ? '' : 's') . ' ago';
+      $text = match (true) {
+          $days < 0 || $days > 30 => $day,
+          $days === 1 => 'yesterday',
+          $days > 1 => $many($days, 'day'),
+          $isDay => 'today',
+          $min < 1 => 'just now',
+          $min < 60 => $many($min, 'minute'),
+          default => $many(intdiv($min, 60), 'hour'),
+      };
+      return '<time datetime="' . $h($isDay ? $day : gmdate('Y-m-d\TH:i:s\Z', $t->getTimestamp())) . '"'
+          . ($full !== $text ? ' title="' . $h($full) . '"' : '') . '>' . $h($text) . '</time>';
   };
+  // How a race of latest_races() ended, with its tags; $nth: 5th, where no heading says Place.
+  $place = function (array $r, bool $nth = false) use ($h): string {
+      $n = (int)$r['place'];
+      $text = $nth ? $n . (['st', 'nd', 'rd'][$n % 100 > 10 && $n % 100 < 14 ? 9 : $n % 10 - 1] ?? 'th') : (string)$n;
+      if ((int)$r['done'] === 2) {
+          return '<span class="tag" title="two players">2P</span> ' . ($r['place'] === null ? '<span class="tag dnf">DNF</span>' : $text);
+      }
+      return ($r['mode'] === 'race' ? '<span class="tag" title="a single race, not the championship">Single</span> ' : '')
+          . (!$r['done'] ? '<span class="tag dnf" title="' . (int)$r['laps'] . ' of ' . LAPS . ' laps">DNF</span>'
+              : ($n === 1 ? '<span class="tag win">1st</span>' : $text));
+  };
+  // Delete, with everything of that player's under the arrow. $what: the result and its table.
+  $deletes = fn(array $r, string $what, string $stays) => '<span class="split">'
+      . $button('delete', 'Delete', ['id' => (int)$r['id']], 'danger', "Delete {$r['name']}'s $what?\n\n$stays This can't be undone.")
+      . '<button type="button" class="danger arrow" popovertarget="more' . (int)$r['id'] . '" aria-label="More for ' . $h($r['name']) . '">▾</button></span>'
+      . '<div id="more' . (int)$r['id'] . '" class="menu" popover>'
+      . $button('delete_player', "Delete all of {$r['name']}'s records…", ['uuid' => $r['uuid']], 'danger quiet',
+          "Delete EVERYTHING {$r['name']} has here?\n\nEvery record and time on every stage, their race log, two-player races and championships, "
+          . "and with those the cars they've won. This can't be undone.") . '</div>';
   $hours = fn($s) => $s >= 3600 ? number_format($s / 3600, 1) . ' h' : round($s / 60) . ' min';
 ?>
-<?php if (empty($_SESSION['admin'])): ?>
+<?php if ($seen): $recent = latest_races(db(), 25); ?>
+  <main>
+    <?php if (!$recent): ?><p class="small empty">No races yet.</p><?php endif ?>
+    <ol class="latest">
+    <?php foreach ($recent as $r): ?>
+      <li style="--c: var(--<?= $h($r['season']) ?>)">
+        <span class="name"><?= $h($r['name']) ?></span>
+        <span class="stage"><?= $h(SEASON_NAMES[$r['season']] ?? $r['season']) ?> · <span title="<?= $h(CAR_NAMES[$r['car']] ?? $r['car']) ?>"><?= $h($short[$r['car']] ?? $r['car']) ?></span></span>
+        <span class="num"><?= $place($r, true) ?> · <?= $h($time($r['time'])) ?></span>
+        <span class="ago"><?= $ago($r['created']) ?></span>
+      </li>
+    <?php endforeach ?>
+    </ol>
+  </main>
+  <p class="small"><a href="admin.php" target="_blank" rel="noopener">Game admin</a></p>
+<?php elseif (empty($_SESSION['admin'])): ?>
   <div class="wrap">
     <form method="post" class="card login">
-      <div class="eyebrow">DRIVE CHALLENGE</div>
-      <h1>Game admin</h1>
+      <?php if (!$latest): ?><div class="eyebrow">DRIVE CHALLENGE</div><?php endif ?>
+      <h1><?= $latest ? 'Latest races' : 'Game admin' ?></h1>
       <?php if ($msg): ?><p class="msg error"><?= $h($msg) ?></p><?php endif ?>
       <?= $hidden(['csrf' => $csrf, 'action' => 'login']) ?>
       <label class="muted" for="pw">Password</label>
@@ -246,7 +438,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $add('SELECT uuid, 1 AS head FROM head_start');
   $unlockable = count(CHAMP_CARS) - 3;   // the cars a win opens (js/data.js `unlock`)
   uasort($players, fn($a, $b) => strcmp((string)$b['last'], (string)$a['last']));
-  $nameOf = fn($uuid) => $players[$uuid]['name'] ?? '?';
   $races = (int)$db->query('SELECT COUNT(*) FROM races')->fetchColumn();
 ?>
   <div class="wrap">
@@ -279,11 +470,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       (SELECT COALESCE(SUM(time), 0) FROM races) + (SELECT COALESCE(SUM(time), 0) FROM unfinished) + (SELECT COALESCE(SUM(time), 0) FROM duels) AS time,
       (SELECT COUNT(*) FROM unfinished) AS dnf, (SELECT COUNT(*) FROM duels) AS duels,
       (SELECT COUNT(*) FROM championships WHERE place = 1 AND completed = 1) AS titles')->fetch();
-  // done: 1 a race finished, 0 one left unfinished, 2 a two-player race;
-  // mode: the championship or a single race (MODES, since 2.6.0).
-  $recent = $db->query("SELECT uuid, season, car, place, time, laps, created, 1 AS done, mode FROM races
-      UNION ALL SELECT uuid, season, car, NULL, time, laps, created, 0, mode FROM unfinished
-      UNION ALL SELECT uuid, season, car, place, time, laps, created, 2, 'duel' FROM duels ORDER BY created DESC LIMIT 10")->fetchAll();
+  $recent = latest_races($db, 10);
   $cars = $db->query('SELECT car, COUNT(*) AS n FROM (SELECT car FROM races UNION ALL SELECT car FROM duels) GROUP BY car')->fetchAll(PDO::FETCH_KEY_PAIR);
 ?>
     <div class="facts">
@@ -298,19 +485,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
     <div class="grid2">
       <section class="card accent" style="--c: var(--players)">
-        <div class="cardhead"><h2>Latest races</h2><span class="muted">finished or not, newest first</span></div>
+        <div class="cardhead"><h2>Latest races</h2><span class="muted">finished or not, newest first · <a href="?view=latest">only this list</a>, for a browser widget</span></div>
         <?php if (!$recent): ?><p class="empty">No races yet (the log starts with 2.4.0).</p><?php else: ?>
         <div class="scroll"><table>
           <tr><th>Name</th><th>Stage</th><th>Car</th><th class="num">Place</th><th class="num">Time</th><th>When</th></tr>
           <?php foreach ($recent as $r): ?>
             <tr>
-              <td class="name"><?= $h($nameOf($r['uuid'])) ?></td>
+              <td class="name"><?= $h($r['name']) ?></td>
               <td><?= $season($r['season']) ?></td>
               <td><?= $car($r['car']) ?></td>
-              <td class="num"><?= (int)$r['done'] === 2 ? '<span class="tag" title="two players">2P</span> ' . ($r['place'] === null ? '<span class="tag dnf">DNF</span>' : (int)$r['place'])
-                : ($r['mode'] === 'race' ? '<span class="tag" title="a single race, not the championship">Single</span> ' : '') . ($r['done'] ? ((int)$r['place'] === 1 ? '<span class="tag win">1st</span>' : (int)$r['place']) : '<span class="tag dnf" title="' . (int)$r['laps'] . ' of ' . LAPS . ' laps">DNF</span>') ?></td>
+              <td class="num"><?= $place($r) ?></td>
               <td class="num"><?= $h($time($r['time'])) ?></td>
-              <td class="muted"><?= $h($ago($r['created'])) ?></td>
+              <td class="muted"><?= $ago($r['created']) ?></td>
             </tr>
           <?php endforeach ?>
         </table></div>
@@ -364,8 +550,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <td class="num"><?= (int)$p['titles'] ?: ($p['head'] ? '' : '<span class="muted">–</span>') ?><?= $p['head'] ? '<span class="muted" title="head start">+1</span>' : '' ?></td>
             <td class="num"><?= min($unlockable, (int)$p['titles'] + (int)$p['head']) ?: '<span class="muted">–</span>' ?></td>
             <td class="num"><?= $p['time'] ? $h($hours((float)$p['time'])) : '<span class="muted">–</span>' ?></td>
-            <td><?= $p['races'] ? ($p['touch'] ? 'touch' : 'keys') : '<span class="muted">–</span>' ?></td>
-            <td class="muted"><?= $h($ago($p['last'])) ?></td>
+            <td><?= $p['races'] ? $how((bool)$p['touch']) : '<span class="muted">–</span>' ?></td>
+            <td class="muted"><?= $ago($p['last']) ?></td>
             <td><code><?= $h(substr($uuid, 0, 8)) ?></code></td>
           </tr>
         <?php endforeach ?>
@@ -376,7 +562,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $rows = top($db, 'champ', '', 50);
 ?>
     <div class="facts" style="--c: var(--champ)">
-      <div class="fact"><b><?= $rows ? (int)$rows[0]['value'] : '–' ?></b><span>record<?= $rows ? ' · ' . $h($rows[0]['name']) . ' · ' . $h($rows[0]['date']) : '' ?></span></div>
+      <div class="fact"><b><?= $rows ? (int)$rows[0]['value'] : '–' ?></b><span>record<?= $rows ? ' · ' . $h($rows[0]['name']) . ' · ' . $ago($rows[0]['date']) : '' ?></span></div>
       <div class="fact"><b><?= MAX_POINTS ?></b><span>the most there is (four wins)</span></div>
       <div class="fact"><b><?= count($rows) ?></b><span>players on the table</span></div>
     </div>
@@ -388,19 +574,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php foreach ($rows as $i => $r): $cls = trim(($i === 0 ? 'p1 ' : '') . ($i >= TOP ? 'off ' : '') . ($i === TOP - 1 && count($rows) > TOP ? 'cut' : '')); ?>
           <tr<?= $cls ? ' class="' . $cls . '"' : '' ?>>
             <td class="num pos"><?= $i + 1 ?></td>
-            <td class="name" title="player <?= $h(substr($r['uuid'], 0, 8)) ?>"><?= $h($r['name']) ?><?= $r['touch'] ? ' <span class="tag" title="driven on a touch screen">touch</span>' : '' ?></td>
+            <td class="name" title="player <?= $h(substr($r['uuid'], 0, 8)) ?>"><?= $h($r['name']) ?><?= $r['touch'] ? ' ' . $how(true) : '' ?></td>
             <td><?= $car($r['car']) ?></td>
             <td class="num"><?= (int)$r['value'] ?></td>
             <td><div class="bar"><i style="width: <?= round(100 * $r['value'] / MAX_POINTS) ?>%"></i></div></td>
-            <td class="muted"><?= $h($r['date']) ?></td>
-            <td class="acts"><?= $button('delete', 'Delete', ['id' => (int)$r['id']], 'danger') ?>
-              <?= $button('delete_player', 'All theirs', ['uuid' => $r['uuid']], 'danger quiet') ?></td>
+            <td class="muted"><?= $ago($r['date']) ?></td>
+            <td class="acts"><?= $deletes($r, (int)$r['value'] . ' points from the championship totals', 'The record goes, and that one total from the log; their other totals stay logged, and the championship and the cars it won stay theirs.') ?></td>
           </tr>
         <?php endforeach ?>
       </table></div>
       <?php endif ?>
     </section>
-    <p class="muted note">“All theirs” deletes every record of that player, every time they sent and their race log. Deletes can’t be undone.</p>
 
 <?php else:
   $tables = ['lap' => 'Fastest laps', 'race' => 'Race times'];
@@ -429,12 +613,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php foreach ($rows[$kind] as $i => $r): $cls = trim(($i === 0 ? 'p1 ' : '') . ($i >= TOP ? 'off ' : '') . ($i === TOP - 1 && count($rows[$kind]) > TOP ? 'cut' : '')); ?>
               <tr<?= $cls ? ' class="' . $cls . '"' : '' ?>>
                 <td class="num pos"><?= $i + 1 ?></td>
-                <td class="name" title="player <?= $h(substr($r['uuid'], 0, 8)) ?>"><?= $h($r['name']) ?><?= $r['touch'] ? ' <span class="tag" title="driven on a touch screen">touch</span>' : '' ?></td>
+                <td class="name" title="player <?= $h(substr($r['uuid'], 0, 8)) ?>"><?= $h($r['name']) ?><?= $r['touch'] ? ' ' . $how(true) : '' ?></td>
                 <td><?= $car($r['car']) ?></td>
                 <td class="num"><?= $h($time($r['value'])) ?></td>
-                <td class="muted"><?= $h($r['date']) ?></td>
-                <td class="acts"><?= $button('delete', 'Delete', ['id' => (int)$r['id']], 'danger') ?>
-                  <?= $button('delete_player', 'All theirs', ['uuid' => $r['uuid']], 'danger quiet') ?></td>
+                <td class="muted"><?= $ago($r['date']) ?></td>
+                <td class="acts"><?= $deletes($r, $time($r['value']) . ' from ' . SEASON_NAMES[$tab] . ", $title", 'The record goes, and that one time from the log; their slower times stay logged.') ?></td>
               </tr>
             <?php endforeach ?>
           </table></div>
@@ -442,9 +625,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </section>
       <?php endforeach ?>
     </div>
-    <p class="muted note">“All theirs” deletes every record of that player (every stage and the championship), every time they sent and their race log. Deletes can’t be undone.</p>
 <?php endif ?>
   </div>
 <?php endif ?>
+<script><?= $script ?></script>
 </body>
 </html>
