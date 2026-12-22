@@ -28,6 +28,19 @@ const PHYS = {
   IDLE_RPM: 900,
 };
 
+// The slipstream (since 2.10.0; two players head to head only, see
+// Race.slipstream): car.draft, 0..1, is how much of it a car has. It is 0 in
+// every other race, where nothing here changes a thing.
+const DRAFT = {
+  NEAR: 6000,          // full tow up to this far behind (world units; about 0.6 s at 250 km/h)
+  FAR: 24000,          // none from here on (about 2.4 s)
+  IN: 0.4, OUT: 1.0,   // sideways (road half-widths): full tow within IN, none past OUT
+  MIN_SPEED: 90 * KMH, // no tow below this
+  UP: 0.5, DOWN: 3,    // seconds to build up, and to fade once out of it (enough to pass)
+  TOP: 0.09,           // top speed: +9% in full tow
+  THRUST: 0.4,         // acceleration: +40%
+};
+
 const Physics = {
   derive(def) {
     const s = def.stats;
@@ -61,6 +74,9 @@ const Physics = {
   scrub: (ph, surf) => (surf.wet ? ph.scrubWet : ph.scrub),
   drift: (ph, surf) => (surf.wet ? ph.driftWet : ph.drift),
 
+  // Top speed as it is now: higher in a slipstream.
+  topNow: car => car.ph.top * (1 + DRAFT.TOP * car.draft),
+
   createCar(def, opts) {
     return {
       def,
@@ -82,6 +98,7 @@ const Physics = {
       brake: 0,
       steer: 0,
       skid: 0,
+      draft: 0,
       offroad: false,
       crash: 0,
       bump: 0,
@@ -92,30 +109,31 @@ const Physics = {
     const ph = car.ph;
     const seg = track.segAt(car.z);
     const n = ph.ratios.length;
+    const top = Physics.topNow(car);
 
     // --- gearbox -----------------------------------------------------------
     if (car.manual) {
       if (ctl.gearUp && car.gear < n - 1) { car.gear++; car.shift = PHYS.MANUAL_SHIFT_TIME; }
       if (ctl.gearDown && car.gear > 0) { car.gear--; car.shift = PHYS.MANUAL_SHIFT_TIME; }
     } else {
-      const rNow = car.speed / (ph.top * ph.ratios[car.gear]);
+      const rNow = car.speed / (top * ph.ratios[car.gear]);
       if (rNow >= 0.97 && car.gear < n - 1 && ctl.throttle > 0) {
         car.gear++;
         car.shift = PHYS.AUTO_SHIFT_TIME;
-      } else if (car.gear > 0 && car.speed < ph.top * ph.ratios[car.gear - 1] * 0.78) {
+      } else if (car.gear > 0 && car.speed < top * ph.ratios[car.gear - 1] * 0.78) {
         car.gear--;
       }
     }
     if (car.shift > 0) car.shift -= dt;
 
     // --- longitudinal ------------------------------------------------------
-    const gearTop = ph.top * ph.ratios[car.gear];
+    const gearTop = top * ph.ratios[car.gear];
     const r = car.speed / gearTop;
     const accel = surf.wet ? ph.accelWet : ph.accelDry;
     let a = 0;
     if (ctl.throttle > 0 && car.shift <= 0 && r < 1 && car.crash <= 0) {
-      const topFade = Math.max(0, 1 - Math.pow(car.speed / ph.top, 2.5));
-      a += ctl.throttle * accel * ph.gearMul[car.gear] * Physics.powerCurve(r) * topFade;
+      const topFade = Math.max(0, 1 - Math.pow(car.speed / top, 2.5));
+      a += ctl.throttle * accel * (1 + DRAFT.THRUST * car.draft) * ph.gearMul[car.gear] * Physics.powerCurve(r) * topFade;
     }
     if (r > 1.02) a -= (r - 1) * 80 * KMH; // over-revving after an early downshift
     a -= ctl.brake * PHYS.BRAKE * surf.brake;

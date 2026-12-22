@@ -115,6 +115,8 @@ class Race {
     this.track = trackFor(this.season);
     this.attract = !!opts.attract;
     this.duel = !!opts.duel;          // two players: no records (head to head or a full grid)
+    // Head to head has a slipstream, and bumps that don't help the car ahead.
+    this.headToHead = this.duel && !(opts.roster || []).length;
     this.mode = opts.mode || 'season';  // where its times come from (MODES in api/lib.php)
     this.cars = [];
     this.humans = [];
@@ -222,6 +224,7 @@ class Race {
     }
 
     this.time += dt;
+    if (this.headToHead) this.slipstream(dt);
     for (const car of this.cars) {
       if (car.human >= 0 && !car.finished) {
         const ctl = car.out ? { steer: 0, throttle: 0, brake: 0.25, gearUp: false, gearDown: false } : controls[car.human];
@@ -370,6 +373,29 @@ class Race {
     return { steer, throttle, brake, gearUp: false, gearDown: false };
   }
 
+  // ---- slipstream (since 2.10.0) -------------------------------------------
+  // Two players head to head in the same car had nothing to catch up with:
+  // whoever led after the first seconds stayed there. Now the one behind is
+  // towed along (DRAFT in physics.js), more the closer and the straighter
+  // behind. It builds up quickly and fades slowly, so pulling out to pass
+  // keeps enough of it. The full grid and the races with high scores have none.
+  slipstream(dt) {
+    for (const car of this.humans) {
+      let tow = 0;
+      for (const o of this.humans) {
+        if (o === car || car.finished || car.out) continue;
+        // On the road, not by laps: a lapped car gives a tow too.
+        const gap = U.mod(o.z - car.z, this.track.length);
+        if (gap <= 0 || gap >= DRAFT.FAR || Math.min(o.speed, car.speed) < DRAFT.MIN_SPEED) continue;
+        const near = U.clamp((DRAFT.FAR - gap) / (DRAFT.FAR - DRAFT.NEAR), 0, 1);
+        const behind = U.clamp((DRAFT.OUT - Math.abs(o.x - car.x)) / (DRAFT.OUT - DRAFT.IN), 0, 1);
+        tow = Math.max(tow, near * behind);
+      }
+      const step = dt / (tow > car.draft ? DRAFT.UP : DRAFT.DOWN);
+      car.draft += U.clamp(tow - car.draft, -step, step);
+    }
+  }
+
   // ---- collisions ---------------------------------------------------------
   sceneryCollision(car) {
     if (Math.abs(car.x) < 1 || car.crash > 0) return;
@@ -404,7 +430,8 @@ class Race {
         const closing = back.speed - front.speed;
         if (closing > 0 && Math.abs(dx) < reach * 0.75) {
           back.speed = front.speed * 0.92;
-          front.speed = Math.min(front.ph.top, front.speed + closing * 0.25);
+          // The car ahead gets a shove, except head to head: it would only help the leader.
+          if (!this.headToHead) front.speed = Math.min(front.ph.top, front.speed + closing * 0.25);
           back.dist -= RACE.CAR_LEN - Math.abs(dz);
           back.z = U.mod(back.dist, L);
           if (closing > 20 * KMH) Sfx.bump();
@@ -416,6 +443,7 @@ class Race {
           h.x -= push * s;
           if (o.human < 0) o.laneX = o.x;
           h.speed *= 0.995;
+          if (o.human >= 0) o.speed *= 0.995; // two players rubbing both lose by it (since 2.10.0)
         }
       }
     }

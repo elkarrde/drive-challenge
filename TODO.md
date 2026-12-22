@@ -14,7 +14,10 @@
       HEAD TO HEAD or RACE, a full grid matched to both cars (2.8.0)
 - [x] Hand play-test 2.8.0: single races and the championship, every car in the championship,
       the Scoupe and the 106 in single races; two-player HEAD TO HEAD (2026-12-11)
-- [ ] Hand play-test a two-player RACE (full grid), and the Scoupe and the 106 in two-player
+- [x] Hand play-test a two-player RACE (full grid; Lotus and Porsche): good fun (2026-12-22)
+- [x] A slipstream in HEAD TO HEAD, and fair bumps (2.10.0): the same car was a matter of luck
+- [ ] Hand play-test the slipstream (2.10.0) with two players
+- [ ] Hand play-test the Scoupe and the 106 in two-player
 - [x] The Wrapped: YOUR 2026! on the title (2.9.0), Drive Challenge's own look on the Profile
       page; the Lotus icon (2.9.1); hand-tested 2026-12-11
 - [x] The admin's latest races as a browser widget, relative dates, deletes that ask first

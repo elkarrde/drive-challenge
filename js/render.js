@@ -498,11 +498,16 @@ const Render = {
     // moment before (90%), from the car's real revs (car.rpm lags a little,
     // for the sound), red once it's at the change (97%, where the automatic
     // changes up) or on the limiter.
-    const rev = car.speed / (car.ph.top * car.ph.ratios[car.gear]);
+    const rev = car.speed / (Physics.topNow(car) * car.ph.ratios[car.gear]);
     const upTo = car.manual && car.gear < car.ph.ratios.length - 1 && !car.finished && !car.out;
     if (upTo && rev >= 0.9 && Math.floor(time * 8) % 2 === 0) {
       Px.rect(ctx, w - 174, 21, 42, 10, rev >= 0.97 ? '#ff2020' : '#ffd020');
       Px.text(ctx, 'SHIFT', w - 153, 22, 8, '#000000', 'center');
+    }
+
+    // In the other player's slipstream (head to head).
+    if (car.draft > 0.25 && !car.finished && !car.out) {
+      this.text(ctx, 'SLIPSTREAM', 114, 15, 8, car.draft > 0.7 ? '#60e8ff' : '#4090a8', 'left');
     }
 
     // Start lights.

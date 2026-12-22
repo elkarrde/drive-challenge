@@ -1,11 +1,11 @@
 # Status
 
-*Last updated: 2026-12-14*
+*Last updated: 2026-12-22*
 
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.9.3 |
+| Version | v2.10.0 (not deployed yet; live is v2.9.3) |
 | Build | n/a |
 | Tests | none |
 | Deployed | https://iso3200.net/drive-challenge/ (FTPS via rclone `ftp_iso3200.net`, v2.9.3 on 2026-12-14; records API since 2026-10-19) |
@@ -138,3 +138,12 @@ without Vivaldi's colours, its refresh and sign-in (a changed cookie opens nothi
 ends it), dates across midnight and both clock changes, and every delete, cancelled and confirmed.
 Live database backed up first (`api/data/backups/records-2026-12-14-pre-v2.9.3.sqlite` and Filen).
 The widget works in Vivaldi (2026-12-14).
+
+Two-player play-test by hand (2026-12-22): a RACE (Lotus and Porsche) is good fun; HEAD TO HEAD
+(two Evos) was mostly luck in the first seconds. 2.10.0 answers that: a slipstream in HEAD TO
+HEAD only, no shove for the car ahead there, and rubbing slows both players (it slowed only
+player 1, in both modes). On autopilot (headless Node, two equal cars, the second put 0.5, 1.5 or
+2.5 s behind; Evo and Lotus, every season) the one behind got past in 22 of 24 races, before in
+none; at 95% skill from 1 s behind in 2 of 4, at 90% in none, so driving still decides.
+One-player races with a full grid come out identical to 2.9.3 on every season. HUD label
+checked in headless Chrome. Needs a hand play-test by two players.

@@ -104,7 +104,10 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
   2 PLAYERS): HEAD TO HEAD, just the two of them, or RACE, a full grid matched to both cars
   (`Duel.field`, `fieldRoster`, as a single race's). No records, and the race log keeps only
   laps and driving time (`duels` table, `place` 1 or 2 between the two of them, full grid or
-  not; `driving()`, `activity()` and the Wrapped count them).
+  not; `driving()`, `activity()` and the Wrapped count them). HEAD TO HEAD alone has a
+  slipstream (since 2.10.0; `Race.headToHead`, `Race.slipstream`, `DRAFT` in `js/physics.js`):
+  `car.draft` is 0 in every other race, so the records don't feel it; keep it that way, or
+  bump `RECORDS_VERSION`.
 - Tracks are deterministic per season (`season.seed`); AI behaviour uses `Math.random`.
 - Visibility is per season, not random, so records stay comparable: `mist` (fog banks from
   `seg.mist`, built in `Track.mistBanks`), `night` (headlights; `NIGHT` in `render.js`), `dawn`

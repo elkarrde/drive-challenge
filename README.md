@@ -140,7 +140,8 @@ like. Any car you have can race it, the Scoupe and the 106 too.
 Two players race on a split screen, one race on the season of your choice (left and right
 on the stage card). Left and right on the title's 2 PLAYERS choose how: HEAD TO HEAD, just
 the two of you, or RACE, with a full grid of computer cars matched to both of yours (two
-small cars get Scoupes and 106s, now and then an Evo). There are no records. Then a
+small cars get Scoupes and 106s, now and then an Evo). HEAD TO HEAD has a slipstream: stay
+close behind the other car and you gain on it, then pull out to pass. There are no records. Then a
 rematch, or another season; whoever of you two is ahead wins, and the wins are counted as
 you go.
 

@@ -4,6 +4,18 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.10.0 — 2026-12-22
+
+- HEAD TO HEAD has a slipstream: up to about two and a half seconds behind the other car,
+  and in line with it, you accelerate harder and go up to 9% faster (SLIPSTREAM shows at
+  the top). It fades slowly when you pull out, enough to pass; the leader can move over to
+  break it. Before, two players in the same car had nothing to catch up with, and whoever
+  led after the first seconds stayed there.
+- In HEAD TO HEAD, running into the car ahead no longer pushes it forward.
+- Two players rubbing side by side both lose speed. Only player 1 did, in both two-player
+  modes.
+- One player's races are the same as before. Records are kept.
+
 ## 2.9.3 — 2026-12-14
 
 - The admin has a page with only the latest races (`api/admin.php?view=latest`), for a
