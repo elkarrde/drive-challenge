@@ -1,0 +1,7 @@
+folder = "drive-challenge"
+check = ["./stamp.sh --check"]
+files = ["/index.html", "/.htaccess", "/css/**", "/js/**", "/fonts/**", "/icons/**", "/api/*.php", "/api/data/.htaccess"]
+
+[expect]
+"api/data/" = 403       # the database and the admin config
+"api/records.php" = 200 # the high scores answer (PHP files can't be compared)

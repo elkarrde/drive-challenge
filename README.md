@@ -34,9 +34,10 @@ After editing anything in `js/`, `css/` or `fonts/`, refresh the hashes before d
 ```
 
 The live copy at https://iso3200.net/drive-challenge/ is published with `./deploy.sh`
-(`--dry-run` to preview). It refuses to run with stale hashes, mirrors the game files and
-the records API over FTPS through the rclone remote `ftp_iso3200.net`, and checks the page
-answers. It never touches `api/data/`, where the server keeps the records.
+(`--dry-run` to preview), which runs `isonet-deploy`, a small uploader shared by the projects
+on that site, with the settings in `deploy.toml`. It refuses to run with stale hashes, mirrors
+the game files and the records API over FTPS, and compares the live files with the local ones.
+It never touches the records in `api/data/`, which only the server has.
 
 ## Online records
 

@@ -19,8 +19,10 @@ Asset links in `index.html` (and the font URL in `css/style.css`) carry `?v=<con
 hash>`. Run `./stamp.sh` after changing any file under `js/`, `css/`, `fonts/` or `icons/`, and
 before committing; `./stamp.sh --check` verifies. New script tags get a hash on the next run.
 
-Deploy with `./deploy.sh` (FTPS via rclone `ftp_iso3200.net`). That remote is rooted at
-the whole site's web root, so never point rclone anywhere but `drive-challenge/`.
+Deploy with `./deploy.sh`, which runs `isonet-deploy` (`~/Code/iso3200/isonet-deploy`; settings
+in `deploy.toml`); ask before deploying. A new file or folder the game needs must match `files`
+there. The remote behind it, `ftp_iso3200.net`, is rooted at the whole site's web root: never run
+rclone against it by hand.
 The folder's `.htaccess` (deployed too) sends the game on iso3200.org, a different website
 that serves this folder too, to iso3200.net (302; not `api/`): each domain has its own
 `localStorage`, so its own player.
