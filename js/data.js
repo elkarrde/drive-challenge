@@ -6,7 +6,7 @@
 //   minor – new features
 //   build – fixes and balance tweaks
 // Bump it with every deploy, tag the commit vX.Y.Z and add a CHANGELOG.md entry.
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 
 // ---------------------------------------------------------------------------
 // World / projection constants
@@ -228,6 +228,7 @@ const CAR_BY_ID = Object.fromEntries(CARS.map(c => [c.id, c]));
 //   dawn   – night on lap 1, getting light through lap 2, daylight on lap 3
 //   sight  – poor visibility: computer drivers aim this much slower, and the
 //            time allowance is built around the same reduced pace
+//   sunny  – a high sun and few clouds
 // ---------------------------------------------------------------------------
 const SEASONS = [
   {
@@ -298,6 +299,7 @@ const SEASONS = [
     lapSegments: 2400,
     curvy: 0.35, hilly: 0.45, straights: 0.55,
     fog: 0,
+    sunny: true,
     night: true,
     dawn: true,
     sight: 0.95,
@@ -318,7 +320,78 @@ const SEASONS = [
   },
 ];
 
-// Each car's pace on each season's track: a whole race alone, on autopilot at
+// ---------------------------------------------------------------------------
+// Tracks outside the championship (since 2.11.0): single races and two
+// players only. The same fields as a season, and:
+//   layout  – the course by hand instead of from the generator's knobs: pieces
+//             [enter, hold, leave, curve, height, zone] (Track.addRoad; zone:
+//             'forest', 'meadow' or 'sand', see Track.decorateCircuit). The
+//             start straight and the run back to the start height are added.
+//   forest  – a spruce forest on the near hills
+//   kerbs   – 'bends': kerbs in the bends only, a white line elsewhere
+//   chalk   – words fans have chalked on the road (letters in CHALK_FONT)
+// ---------------------------------------------------------------------------
+const EXTRA_TRACKS = [
+  {
+    // After the Nürburgring's Südschleife: the hairpin behind the start, the
+    // long back straight, downhill sweepers to Müllenbach, and the climb home.
+    id: 'ring',
+    name: 'THE RING',
+    blurb: 'FOREST CIRCUIT · SUNNY DAY',
+    surface: 'dry',
+    seed: 1927,
+    fog: 0,
+    sunny: true,
+    forest: true,
+    kerbs: 'bends',
+    weather: 'clear',
+    layout: [
+      [30, 50, 30, 0, 6, 'forest'],
+      [30, 75, 30, -6, 4, 'sand'],       // Nordkehre
+      [40, 195, 40, 0, -14, 'forest'],   // Gegengerade
+      [18, 38, 18, 5, -6, 'sand'],       // Scharfer Kopf
+      [16, 42, 16, -6, -8, 'forest'],
+      [20, 30, 20, 0, -12, 'meadow'],
+      [25, 60, 25, -2, -10, 'meadow'],   // Rassrück
+      [20, 45, 20, 3, 8, 'forest'],
+      [15, 16, 15, 0, 9, 'forest'],      // over a crest
+      [15, 16, 15, 0, -11, 'forest'],
+      [18, 40, 18, -3, -10, 'meadow'],
+      [20, 70, 25, 0, -8, 'forest'],
+      [22, 62, 22, -6, 4, 'sand'],       // Müllenbach
+      [18, 34, 18, 3, 14, 'forest'],     // Bocksberg, uphill
+      [16, 32, 16, -4, 12, 'forest'],
+      [14, 28, 14, 4, -6, 'forest'],
+      [25, 90, 25, 0, 10, 'meadow'],     // Seifgen
+      [16, 30, 16, -3, -10, 'meadow'],
+      [16, 30, 16, 3, 8, 'forest'],
+      [11, 10, 11, 0, 8, 'forest'],      // crests
+      [11, 10, 11, 0, -8, 'forest'],
+      [11, 10, 11, 0, 8, 'forest'],
+      [18, 48, 18, -5, 6, 'sand'],       // Aschenschlag
+      [20, 40, 20, 2, 6, 'forest'],
+      [16, 28, 16, -3, 4, 'meadow'],
+      [14, 34, 14, 4, 6, 'forest'],      // Bränkekopf
+      [14, 34, 14, -4, 6, 'forest'],
+      [14, 28, 14, 3, -4, 'meadow'],
+      [14, 38, 14, -5, 4, 'forest'],
+      [20, 40, 20, 2, 4, 'forest'],
+    ],
+    chalk: ['ISO 3200', 'GO GO', 'EVO', 'TURBO', 'LOTUS', 'RING', 'V10', '106', 'VIPER', 'GRIP'],
+    colors: {
+      skyTop: '#2f7bd8', skyBottom: '#cfe8fb', fog: '#cfe2ee',
+      grass: ['#5f9a34', '#568e2f'], road: ['#565a62', '#51555d'],
+      rumble: ['#f2f2f2', '#d0161c'], lane: '#5f636b',
+      far: '#6f8fa0', farCap: null, near: '#17301f', nearTop: '#24482d', leaf: ['#4c7a2a', '#6f9c38'],
+      sun: '#fffbe0', sand: ['#c2a47c', '#b89a72'], line: '#e8e8e8',
+    },
+    scenery: [['tree_light', 4], ['tree_green', 3], ['tree_summer', 2], ['bush_green', 2]],
+  },
+];
+// Every track there is, the championship's four first.
+const ALL_TRACKS = [...SEASONS, ...EXTRA_TRACKS];
+
+// Each car's pace on each track: a whole race alone, on autopilot at
 // 85% (seconds). A single race's field is matched to the player's car by it
 // (matchField in race.js). Re-measure with measurePace() in the page console
 // after a physics change, a new car or a new track, and paste the table here.
@@ -327,6 +400,7 @@ const PACE = {
   winter: { lotus: 139.6, evo: 141.0, viper: 143.7, alpine: 141.8, zx: 141.8, porsche: 138.8, ferrari: 139.0, scoupe: 161.2, p106: 160.0 },
   spring: { lotus: 149.5, evo: 154.8, viper: 152.7, alpine: 151.3, zx: 151.4, porsche: 149.5, ferrari: 148.4, scoupe: 174.2, p106: 174.3 },
   summer: { lotus: 166.2, evo: 180.5, viper: 162.4, alpine: 166.2, zx: 167.0, porsche: 168.5, ferrari: 163.7, scoupe: 197.2, p106: 199.7 },
+  ring: { lotus: 195.3, evo: 200.6, viper: 197.8, alpine: 195.7, zx: 198.3, porsche: 194.3, ferrari: 194.9, scoupe: 231.8, p106: 226.8 },
 };
 
 // Nineteen computer drivers. Car model and skill are fixed for a championship.

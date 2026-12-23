@@ -207,7 +207,7 @@ class TitleScreen {
   enter() { Music.play('title'); }
 
   newDemo() {
-    const season = SEASONS[Game.attractSeason++ % SEASONS.length];
+    const season = ALL_TRACKS[Game.attractSeason++ % ALL_TRACKS.length];
     this.demo = new Race({ season, roster: makeRoster(U.rng(7 + Game.attractSeason)), attract: true });
     this.demoTime = 0;
     this.pickCar();
@@ -310,7 +310,7 @@ class TitleScreen {
       if (this.items.length > 5) UI.text(ctx, demoLine, SCREEN_W / 2, 272, 8, COL.dim);
       else {
         UI.text(ctx, demoLine, SCREEN_W / 2, 248, 8, COL.dim);
-        UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
+        UI.text(ctx, CARS.length + ' CARS · ' + ALL_TRACKS.length + ' TRACKS · 20 DRIVERS', SCREEN_W / 2, 268, 8, COL.text);
       }
     } else {
       const items = this.items, extra = (items.length - 4) * 17;
@@ -324,7 +324,7 @@ class TitleScreen {
         UI.text(ctx, '►', SCREEN_W / 2 + 132, 134 + this.sel * 17, 8, COL.title, 'right');
       }
       UI.text(ctx, demoLine, SCREEN_W / 2, 214 + extra, 8, COL.dim);
-      UI.text(ctx, CARS.length + ' CARS · 4 SEASONS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
+      UI.text(ctx, CARS.length + ' CARS · ' + ALL_TRACKS.length + ' TRACKS · 20 DRIVERS', SCREEN_W / 2, 262, 8, COL.text);
       UI.text(ctx, 'M: MUSIC   N: SOUND   ESC: BACK / PAUSE', SCREEN_W / 2, 278, 8, COL.dim);
     }
     UI.text(ctx, 'V' + VERSION, 4, SCREEN_H - 10, 8, COL.dim, 'left');
@@ -774,11 +774,11 @@ class StageScreen {
     this.setStage(stage);
   }
 
-  // A single race and two players choose the season here (left/right); a
-  // championship has its order.
+  // A single race and two players choose the track here (left/right): a season's
+  // or one of the others; a championship has its order.
   setStage(stage) {
     this.stage = stage;
-    this.season = SEASONS[stage];
+    this.season = ALL_TRACKS[stage];
     this.race = new Race({ season: this.season, stage, humans: this.humans, roster: this.champ.field ? fieldRoster(this.champ.seed, this.champ.humans, this.season) : this.champ.roster, duel: !!this.champ.duel, mode: this.champ.mode });
     if (this.champ.pick) Game.pickStage = stage;
   }
@@ -802,7 +802,7 @@ class StageScreen {
     }
     fire = fire || (Input.tapped() && !dir && !back);
     if (this.champ.pick && dir) {
-      this.setStage(U.mod(this.stage + dir, SEASONS.length));
+      this.setStage(U.mod(this.stage + dir, ALL_TRACKS.length));
       Music.play(this.season.id);
       Sfx.blip();
     } else if (this.t > 0.6 && fire) {
@@ -838,7 +838,7 @@ class StageScreen {
       UI.text(ctx, line, SCREEN_W / 2, 162 + i * 12, 8, COL.p[h.slot]);
     });
     if (UI.blink(this.t > 0.6)) UI.text(ctx, UI.fire('TO START'), SCREEN_W / 2, 190, 8, COL.title);
-    if (pick) UI.text(ctx, Input.phone ? 'TAP ◄ ► FOR ANOTHER SEASON' : 'LEFT/RIGHT: ANOTHER SEASON  ·  ESC: CARS', SCREEN_W / 2, 208, 8, COL.dim);
+    if (pick) UI.text(ctx, Input.phone ? 'TAP ◄ ► FOR ANOTHER TRACK' : 'LEFT/RIGHT: ANOTHER TRACK  ·  ESC: CARS', SCREEN_W / 2, 208, 8, COL.dim);
     if (pick) UI.back(ctx);
   }
 }
@@ -1324,12 +1324,12 @@ function phoneMark(ctx, x, y, col) {
   ctx.fillRect(x + 1, y, 3, 6);
 }
 
-// One page per season (fastest laps and race times) and one for championship
+// One page per track (fastest laps and race times) and one for championship
 // totals; left/right turns the page.
 class RecordsScreen {
   constructor() {
     this.page = 0;
-    this.pages = SEASONS.length + 1;
+    this.pages = ALL_TRACKS.length + 1;
     if (Records.state !== 'ready') Records.load();
   }
 
@@ -1347,9 +1347,9 @@ class RecordsScreen {
   }
 
   draw(ctx) {
-    const season = SEASONS[Math.min(this.page, SEASONS.length - 1)];
+    const season = ALL_TRACKS[Math.min(this.page, ALL_TRACKS.length - 1)];
     drawBackdrop(ctx, season);
-    const champ = this.page === SEASONS.length;
+    const champ = this.page === ALL_TRACKS.length;
     UI.text(ctx, 'HIGH SCORES · ' + (champ ? 'CHAMPIONSHIP' : season.name), SCREEN_W / 2, 6, 16, COL.title);
     UI.back(ctx);
     const page = 'PAGE ' + (this.page + 1) + ' OF ' + this.pages;

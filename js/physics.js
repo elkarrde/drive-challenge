@@ -28,9 +28,11 @@ const PHYS = {
   IDLE_RPM: 900,
 };
 
-// The slipstream (since 2.10.0; two players head to head only, see
-// Race.slipstream): car.draft, 0..1, is how much of it a car has. It is 0 in
-// every other race, where nothing here changes a thing.
+// The slipstream (since 2.10.0 for two players head to head, since 2.11.0 for
+// the players in every race; see Race.slipstream): car.draft, 0..1, is how much
+// of it a car has. The computer drivers never get any: it's there for the fun
+// of it. Behind them (FIELD) it reaches less far and pulls less, or a pack
+// would tow you all race long.
 const DRAFT = {
   NEAR: 6000,          // full tow up to this far behind (world units; about 0.6 s at 250 km/h)
   FAR: 24000,          // none from here on (about 2.4 s)
@@ -39,6 +41,7 @@ const DRAFT = {
   UP: 0.5, DOWN: 3,    // seconds to build up, and to fade once out of it (enough to pass)
   TOP: 0.09,           // top speed: +9% in full tow
   THRUST: 0.4,         // acceleration: +40%
+  FIELD: { NEAR: 2500, FAR: 8000, MAX: 0.35 }, // with a full grid: about 0.25 and 0.8 s; at most this much draft (+3% speed, +14% acceleration)
 };
 
 const Physics = {

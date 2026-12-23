@@ -1,11 +1,11 @@
 # Status
 
-*Last updated: 2026-12-22*
+*Last updated: 2026-12-23*
 
 | Field | Value |
 |:--|:--|
 | Phase | building |
-| Version | v2.10.0 |
+| Version | v2.11.0 |
 | Build | n/a |
 | Tests | none |
 | Deployed | https://iso3200.net/drive-challenge/ (`./deploy.sh`, v2.10.0 on 2026-12-22; records API since 2026-10-19) |
@@ -147,3 +147,16 @@ player 1, in both modes). On autopilot (headless Node, two equal cars, the secon
 none; at 95% skill from 1 s behind in 2 of 4, at 90% in none, so driving still decides.
 One-player races with a full grid come out identical to 2.9.3 on every season. HUD label
 checked in headless Chrome. Needs a hand play-test by two players.
+
+2.11.0: The Ring, a hand-laid track outside the championship. Alone on
+autopilot at 85% a race takes 194–201 s in the championship cars (968, 348, Esprit, A610, Viper,
+300ZX, Evo in that order), 227 s in the 106 and 232 s in the Scoupe, which reach every checkpoint
+with 6.6 s or more to spare. With a full matched grid (4 races a car) they finish 5th–12th at 85%
+and 2nd–9th at 100% (the Viper 8th–12th). The four seasons' courses and races come out identical
+to 2.10.0. The API, admin and Wrapped were tested on a copy in PHP 8.3 Docker, the screens in
+headless Chrome. It takes about 40% longer to draw than Spring in software rendering: try it on
+the phone. The Profile page's MCP text for it (`../players`) ships with it. Also a gentle
+slipstream for the players behind any car (`DRAFT.FIELD`; HEAD TO HEAD drives exactly as in
+2.10.0). On autopilot in the Lotus (one race a track) it gains 1–4 places at 85% and 1.3–4.1 s a
+race; twice as strong mostly won outright, so the gentle one it is. The user drove a Scoupe
+race on The Ring with it (2026-12-23): good. The high scores are kept, by the user's choice.

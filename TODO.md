@@ -16,6 +16,11 @@
       the Scoupe and the 106 in single races; two-player HEAD TO HEAD (2026-12-11)
 - [x] Hand play-test a two-player RACE (full grid; Lotus and Porsche): good fun (2026-12-22)
 - [x] A slipstream in HEAD TO HEAD, and fair bumps (2.10.0): the same car was a matter of luck
+- [x] A gentle slipstream behind the computer drivers, for the players only (2.11.0)
+- [x] The Ring (2.11.0): the first track outside the championship, for
+      single races and two players
+- [x] Hand play-test The Ring in a single race (the Scoupe, 2026-12-23)
+- [ ] Hand play-test The Ring with two players, and on the phone (speed)
 - [ ] Hand play-test the slipstream (2.10.0) with two players
 - [ ] Hand play-test the Scoupe and the 106 in two-player
 - [x] The Wrapped: YOUR 2026! on the title (2.9.0), Drive Challenge's own look on the Profile

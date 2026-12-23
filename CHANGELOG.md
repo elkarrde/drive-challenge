@@ -4,6 +4,21 @@ Versions are `major.minor.build`: major for breaking changes (something players 
 longer carries over, such as a records reset), minor for new features, build for fixes and
 balance tweaks. The version is `VERSION` in `js/data.js` and shows on the title screen.
 
+## 2.11.0 — 2026-12-23
+
+- A new track, THE RING, for single races and two players (both ways), not in the
+  championship: a forest circuit on a sunny day, inspired by the Nürburgring's Südschleife.
+  3.7 km, 13% longer than Summer: a hairpin, a long straight, fast bends downhill and a
+  twisty climb home, with kerbs in the bends, sandy banks and chalked words on the road.
+- Steel barriers along it: they stop you without a crash, but scraping along one costs speed.
+- The Ring has its own tune and its own high scores, and shows up on the title screen.
+- A slipstream behind the computer drivers: in single races, the championship and the
+  two-player RACE, close behind another car (up to about 0.8 s) you accelerate a little
+  harder and go up to 3% faster. Only the players get it: it's there for the fun of it. HEAD
+  TO HEAD's own, stronger slipstream is the same as before.
+- The four seasons' courses are the same as before. High scores are kept; with the
+  slipstream the old times are a little easier to beat.
+
 ## 2.10.0 — 2026-12-22
 
 - HEAD TO HEAD has a slipstream: up to about two and a half seconds behind the other car,

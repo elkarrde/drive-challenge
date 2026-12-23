@@ -33,7 +33,8 @@
 //   POST {op: 'activity', track?, since?, now?} → drivers, races, races left unfinished, laps,
 //                                             hours: today, this week, the last 7 days, since a
 //                                             day and in all (activity() in lib.php)
-//   POST {op: 'tracks'}                    → {tracks, boards, units, activity}: the four seasons,
+//   POST {op: 'tracks'}                    → {tracks, boards, units, activity}: the four seasons
+//                                             (`stage` 1–4) and The Ring (no `stage`),
 //                                             the boards (lap, race, champ), and how far back
 //                                             the play is counted, the last 7 days and in all
 //   POST {op: 'board', track, board, limit?, uuid?} → {track, board, drivers, rows}: a table
@@ -113,11 +114,12 @@ try {
         json_out(200, activity($db, is_int($in['now'] ?? null) ? $in['now'] : time(), $season, $since));
     } elseif ($op === 'tracks') {
         $tracks = [];
-        foreach (SEASONS as $i => $s) {
+        foreach (SEASONS as $s) {
             $q = $db->prepare("SELECT COUNT(DISTINCT uuid) FROM records WHERE version = ? AND season = ?");
             $q->execute([RECORDS_VERSION, $s]);
-            $tracks[] = ['id' => $s, 'name' => SEASON_NAMES[$s], 'stage' => $i + 1, 'about' => SEASON_ABOUT[$s], 'laps' => 3,
-                'drivers' => (int)$q->fetchColumn()];
+            $stage = array_search($s, CHAMP_SEASONS, true);
+            $tracks[] = ['id' => $s, 'name' => SEASON_NAMES[$s]] + ($stage === false ? [] : ['stage' => $stage + 1])
+                + ['about' => SEASON_ABOUT[$s], 'laps' => 3, 'drivers' => (int)$q->fetchColumn()];
         }
         $a = activity($db, time());
         json_out(200, ['tracks' => $tracks,
@@ -125,7 +127,8 @@ try {
                 + [2 => ['id' => 'champ', 'name' => 'Championship points']],
             'cars' => array_values(CAR_NAMES),
             'units' => 'A four-stage championship, one stage per season, raced in this order; 3 laps each against 19 computer drivers. '
-                . 'Each season has two tables, lap (best lap) and race (whole race), and there is one table of championship totals in points '
+                . 'The Ring is not a season and not in the championship: single races and two players only. '
+                . 'Each track has two tables, lap (best lap) and race (whole race), and there is one table of championship totals in points '
                 . '(board champ, higher is better). Places in a race are out of 20; the first 10 go on to the next stage. '
                 . 'No achievements. Races are counted since ' . ($a['counting_since']['races'] ?? 'the next one') . '.',
             'activity' => ['counting_since' => $a['counting_since'], 'last_7_days' => $a['periods']['last_7_days'], 'total' => $a['periods']['total']]]);

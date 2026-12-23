@@ -10,13 +10,18 @@ declare(strict_types=1);
 // change makes old times unfair; older tables stay in the file but are hidden.
 const RECORDS_VERSION = 2;
 
-const SEASONS = ['autumn', 'winter', 'spring', 'summer'];
-const SEASON_NAMES = ['autumn' => 'Autumn', 'winter' => 'Winter', 'spring' => 'Spring', 'summer' => 'Summer'];
+// The championship's four stages, and every track there is: since 2.11.0 also
+// The Ring, for single races and two players only (EXTRA_TRACKS in
+// js/data.js). A track's id is the `season` of the tables and the POST.
+const CHAMP_SEASONS = ['autumn', 'winter', 'spring', 'summer'];
+const SEASONS = ['autumn', 'winter', 'spring', 'summer', 'ring'];
+const SEASON_NAMES = ['autumn' => 'Autumn', 'winter' => 'Winter', 'spring' => 'Spring', 'summer' => 'Summer', 'ring' => 'The Ring'];
 const SEASON_ABOUT = [
     'autumn' => 'Forest roads in morning mist; dry tarmac.',
     'winter' => 'A mountain pass on snow.',
     'spring' => 'Country lanes in the rain.',
     'summer' => 'A coastal highway: night on the first lap, dawn through the second, day on the last; dry tarmac.',
+    'ring' => 'A forest circuit with barriers, long bends and a long straight, on a sunny day; dry tarmac. Single races and two players only, not in the championship.',
 ];
 const CAR_NAMES = ['lotus' => 'Lotus Esprit Turbo SE', 'evo' => 'Mitsubishi Lancer Evolution I', 'viper' => 'Dodge Viper RT/10',
     'alpine' => 'Renault Alpine A610 Turbo', 'zx' => 'Nissan 300ZX Twin Turbo', 'porsche' => 'Porsche 968 Turbo S',
@@ -42,7 +47,7 @@ const LAPS = 3;                   // laps in a race (js/data.js)
 const UNFINISHED_LIMIT = 120;
 // Each season's lap in metres (Track.length / (3.6 × KMH) in js/), for the
 // distance driven in the year in review (wrapped.php). Change with the tracks.
-const SEASON_LAP_M = ['autumn' => 2799, 'winter' => 2607, 'spring' => 2875, 'summer' => 3271];
+const SEASON_LAP_M = ['autumn' => 2799, 'winter' => 2607, 'spring' => 2875, 'summer' => 3271, 'ring' => 3711];
 // Days and weeks (from Monday) as the players live them.
 const LOCAL_TZ = 'Europe/Zagreb';
 // The tables as the Profile page's messages name them.
@@ -51,8 +56,8 @@ const BOARD_NAMES = ['lap' => 'lap record', 'race' => 'race record', 'champ' => 
 // Anything quicker is treated as a cheat. 80% of the autopilot's best with full
 // skill (it drives cleanly but not perfectly), and above the flat-out lap time,
 // which no lap can beat.
-const MIN_LAP = ['autumn' => 35, 'winter' => 34, 'spring' => 37, 'summer' => 39];
-const MIN_RACE = ['autumn' => 113, 'winter' => 108, 'spring' => 117, 'summer' => 126];
+const MIN_LAP = ['autumn' => 35, 'winter' => 34, 'spring' => 37, 'summer' => 39, 'ring' => 49];
+const MIN_RACE = ['autumn' => 113, 'winter' => 108, 'spring' => 117, 'summer' => 126, 'ring' => 151];
 const MAX_TIME = 1800;
 
 // Computer drivers' names can't be used by players (as in js/data.js).
@@ -228,8 +233,8 @@ function clean_name(string $name): string
 }
 
 // Why an entry can't be recorded, or null when it can. mode: where it came
-// from (MODES); the championship takes its cars only, and its totals come
-// from nowhere else.
+// from (MODES); the championship takes its cars and stages only, and its
+// totals come from nowhere else.
 function entry_problem(array $e, string $mode = 'season'): ?string
 {
     $kind = $e['kind'] ?? null;
@@ -245,7 +250,7 @@ function entry_problem(array $e, string $mode = 'season'): ?string
         return null;
     }
     if (!in_array($kind, ['lap', 'race'], true)) return 'unknown kind';
-    if (!in_array($season, SEASONS, true)) return 'unknown season';
+    if (!in_array($season, $mode === 'season' ? CHAMP_SEASONS : SEASONS, true)) return 'unknown season';
     $min = $kind === 'lap' ? MIN_LAP[$season] : MIN_RACE[$season];
     if ($value < $min || $value > MAX_TIME) return 'impossible time';
     return null;
@@ -427,7 +432,7 @@ function player_profile(PDO $db, string $uuid, int $recentN = 10): ?array
         'car' => CAR_NAMES[$r['car']] ?? $r['car'], 'touch' => (bool)$r['touch'], 'date' => str_replace(' ', 'T', $r['created']) . 'Z'], $q->fetchAll());
     return ['name' => $p['name'], 'named' => $p['named'] === null ? null : (int)$p['named'],
         'first' => $first ? substr($first, 0, 10) : null,
-        'tracks_label' => 'Seasons', 'boards' => array_map(fn($k, $n) => ['id' => $k, 'name' => $n], array_keys(BOARD_KINDS), BOARD_KINDS),
+        'tracks_label' => 'Tracks', 'boards' => array_map(fn($k, $n) => ['id' => $k, 'name' => $n], array_keys(BOARD_KINDS), BOARD_KINDS),
         'modes' => ['race' => 'Race'], 'of_field' => FIELD_SIZE,
         'totals' => $totals, 'tracks' => $tracks, 'champ' => $champ, 'recent' => $recent];
 }
@@ -479,7 +484,7 @@ function race_problem($r, string $mode = 'season'): ?string
     if (!is_array($r)) return 'not a race';
     $season = $r['season'] ?? null;
     $time = $r['time'] ?? null;
-    if (!is_string($season) || !in_array($season, SEASONS, true)) return 'unknown season';
+    if (!is_string($season) || !in_array($season, $mode === 'season' ? CHAMP_SEASONS : SEASONS, true)) return 'unknown season';
     if (!in_array($r['car'] ?? null, $mode === 'season' ? CHAMP_CARS : CARS, true)) return 'unknown car';
     if (!is_int($time) && !is_float($time)) return 'bad time';
     if ($time < MIN_RACE[$season] || $time > MAX_TIME) return 'impossible time';
@@ -495,7 +500,7 @@ function unfinished_problem($u, string $mode = 'season'): ?string
     $season = $u['season'] ?? null;
     $time = $u['time'] ?? null;
     $laps = $u['laps'] ?? null;
-    if (!is_string($season) || !in_array($season, SEASONS, true)) return 'unknown season';
+    if (!is_string($season) || !in_array($season, $mode === 'season' ? CHAMP_SEASONS : SEASONS, true)) return 'unknown season';
     if (!in_array($u['car'] ?? null, $mode === 'season' ? CHAMP_CARS : CARS, true)) return 'unknown car';
     if ((!is_int($time) && !is_float($time)) || $time <= 0 || $time > MAX_TIME) return 'bad time';
     if (!is_int($laps) || $laps < 0 || $laps >= LAPS) return 'bad laps';

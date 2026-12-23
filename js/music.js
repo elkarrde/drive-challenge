@@ -112,6 +112,27 @@ const SONGS = {
     ],
     order: [0, 1, 2], loop: 1,
   },
+
+  // The Ring: D major with a flat seventh, a rolling road song.
+  ring: {
+    bpm: 148, lead: 'pulse', bass: 'bounce', arp: 'up',
+    drums: { k: 'x..x..x...x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.xx' },
+    parts: [
+      { chords: 'D D C G', lead: '', drums: 'hats' },
+      {
+        chords: 'D C G D D C G A',
+        lead: 'D5:3 F#5:3 A5:2 D6:6 C6:2 | C6:3 G5:3 E5:2 G5:8 | B5:3 A5:3 G5:2 D5:4 G5:4 | A5:6 F#5:2 D5:8 |' +
+              'D5:3 F#5:3 A5:2 D6:4 E6:4 | E6:3 C6:3 G5:2 C6:8 | D6:3 B5:3 G5:2 B5:4 D6:4 | C#6:6 B5:2 A5:8',
+      },
+      {
+        chords: 'Bm G D A Bm G C A',
+        lead: 'F#6:6 E6:2 D6:4 B5:4 | D6:6 B5:2 G5:8 | A5:3 D6:3 F#6:2 E6:4 D6:4 | E6:8 C#6:4 A5:4 |' +
+              'B5:3 D6:3 F#6:2 F#6:4 E6:4 | G6:6 F#6:2 D6:8 | E6:3 D6:3 C6:2 G5:4 C6:4 | C#6:4 E6:4 A6:8',
+        fill: true,
+      },
+    ],
+    order: [0, 1, 2], loop: 1,
+  },
 };
 
 const NOTE_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

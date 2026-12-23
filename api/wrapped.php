@@ -15,8 +15,8 @@
 // ---------------------------------------------------------------------------
 declare(strict_types=1);
 
-// Each season's colour on the Wrapped's slides (its sky and road, brightened).
-const SEASON_COLOURS = ['autumn' => '#e0904a', 'winter' => '#9cc8f0', 'spring' => '#8cc860', 'summer' => '#f0c850'];
+// Each track's colour on the Wrapped's slides (its sky and road, brightened).
+const SEASON_COLOURS = ['autumn' => '#e0904a', 'winter' => '#9cc8f0', 'spring' => '#8cc860', 'summer' => '#f0c850', 'ring' => '#58b078'];
 // The Christmas days (from the 24th, four days). Any racing in them makes a
 // Christmas special, as in Super On-and-Off Road.
 const XMAS_FROM = '12-24';

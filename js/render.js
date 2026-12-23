@@ -125,6 +125,8 @@ const Render = {
         this.sprite(ctx, view, img, s.def.w, s.def.h, P.s1, sx, P.y1, P.clip);
         if (dark > 0) this.darken(ctx, view, img, s.def.w, s.def.h, P.s1, sx, P.y1, P.clip, 1 - P.litSide, ink);
       }
+      if (seg.railL) this.rail(ctx, view, P, -1);
+      if (seg.railR) this.rail(ctx, view, P, 1);
       if (seg.cars.length) {
         const cars = seg.cars.length > 1 ? seg.cars.slice().sort((a, b) => b.z - a.z) : seg.cars;
         for (const other of cars) {
@@ -141,6 +143,36 @@ const Render = {
       if (k === pN) this.ownCar(ctx, view, race, car, time);
     }
     if (pN === 0) this.ownCar(ctx, view, race, car, time);
+  },
+
+  // One segment of steel barrier (since 2.11.0): the rail, a lighter edge on
+  // top and a post, cut off at the hill crest in front of it. There is no
+  // dark version: no track has both barriers and a night.
+  rail(ctx, view, P, side) {
+    const h1 = P.s1 * RAIL.H * view.S, h2 = P.s2 * RAIL.H * view.S, clip = P.clip;
+    if (P.y1 - h1 >= clip && P.y2 - h2 >= clip) return;
+    const x1 = P.x1 + side * RAIL.X * P.w1, x2 = P.x2 + side * RAIL.X * P.w2;
+    if ((x1 < 0 && x2 < 0) || (x1 > view.w && x2 > view.w)) return;
+    if (h1 < 14 && Math.abs(x2 - x1) < 3) {
+      // Far away: plain rectangles, much quicker to draw.
+      const x = Math.min(x1, x2), w = Math.abs(x2 - x1) + 1, top = Math.min(P.y1 - h1, P.y2 - h2), low = Math.min(clip, P.y1 - h1 * 0.35);
+      if (top >= low) return;
+      Px.rect(ctx, x, top, w, Math.max(1, low - top), P.seg.light ? '#aab0b8' : '#a2a8b0');
+      if (h1 > 4) Px.rect(ctx, x, top, w, 1, '#d8dce2');
+      return;
+    }
+    const xe = x2 + (x2 > x1 ? 0.6 : -0.6);   // a little overlap, so no gaps show between segments
+    const y = (base, h, up) => Math.min(clip, base - h * up);
+    const band = (lo, hi, color) => this.quad(ctx, x1, y(P.y1, h1, lo), x1, y(P.y1, h1, hi), xe, y(P.y2, h2, hi), xe, y(P.y2, h2, lo), color);
+    if (P.seg.index % 4 === 0 && h1 > 3) {
+      const top = y(P.y1, h1, 0.9), pw = Math.max(1, Math.round(h1 * 0.12));
+      Px.rect(ctx, x1 - pw / 2, top, pw, y(P.y1, h1, 0) - top, '#6c7078');
+    }
+    band(0.35, 1, P.seg.light ? '#aab0b8' : '#a2a8b0');
+    if (h1 > 4) {
+      band(0.6, 0.72, '#7e848c');
+      band(0.9, 1, '#d8dce2');
+    }
   },
 
   // Headlight falloff with distance k (segments): 1 near the car, AMBIENT far away.
@@ -196,7 +228,7 @@ const Render = {
 
     if (C.sun && day > 0) {
       // At dawn the sun rises from behind the hills, orange at first.
-      const high = season.id === 'summer' ? hz * 0.3 : hz * 0.62;
+      const high = season.sunny ? hz * 0.3 : hz * 0.62;
       const sy = dark > 0 ? U.lerp(hz * 0.95, high, day) : high;
       const sun = dark > 0 ? U.mix(C.dawn.sun, C.sun, day) : C.sun;
       const sx = U.mod(w * 0.7 - car.skyOffset * 0.25 * bg.W, bg.W);
@@ -253,12 +285,19 @@ const Render = {
       ctx.globalAlpha = 1;
     }
 
-    const r1 = w1 * 0.14, r2 = w2 * 0.14;
+    if (seg.sand) {
+      const { side, w: sw } = seg.sand, a = RAIL.X + 0.05, b = a + sw;
+      this.quad(ctx, x1 + side * w1 * a, y1, x1 + side * w1 * b, y1, x2 + side * w2 * b, y2, x2 + side * w2 * a, y2, C.sand[light ? 0 : 1]);
+    }
+
+    // Kerbs, or just a white line where the track has them in the bends only.
+    const plain = season.kerbs === 'bends' && Math.abs(seg.curve) < 1;
+    const r1 = w1 * (plain ? 0.04 : 0.14), r2 = w2 * (plain ? 0.04 : 0.14);
     const kerbs = [
       [x1 - w1 - r1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - r2, y2],
       [x1 + w1 + r1, y1, x1 + w1, y1, x2 + w2, y2, x2 + w2 + r2, y2],
     ];
-    for (const q of kerbs) this.quad(ctx, ...q, C.rumble[light ? 0 : 1]);
+    for (const q of kerbs) this.quad(ctx, ...q, plain ? C.line : C.rumble[light ? 0 : 1]);
     if (night) for (const q of kerbs) this.shade(ctx, q, ink, dimMarks);
     const road = [x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2];
     this.quad(ctx, ...road, C.road[light ? 0 : 1]);
@@ -276,6 +315,11 @@ const Render = {
         this.quad(ctx, ...q, C.lane);
         if (night) this.shade(ctx, q, ink, dimMarks);
       }
+    }
+    if (seg.chalk && w1 > 12) {
+      ctx.globalAlpha = 0.6;
+      for (const [a, b, color] of seg.chalk) this.quad(ctx, x1 + w1 * a, y1, x1 + w1 * b, y1, x2 + w2 * b, y2, x2 + w2 * a, y2, color);
+      ctx.globalAlpha = 1;
     }
     if (season.surface === 'rain' && !light) {
       // A faint sheen on the wet tarmac.
@@ -505,9 +549,9 @@ const Render = {
       Px.text(ctx, 'SHIFT', w - 153, 22, 8, '#000000', 'center');
     }
 
-    // In the other player's slipstream (head to head).
-    if (car.draft > 0.25 && !car.finished && !car.out) {
-      this.text(ctx, 'SLIPSTREAM', 114, 15, 8, car.draft > 0.7 ? '#60e8ff' : '#4090a8', 'left');
+    // In another car's slipstream: brighter near its full strength in this race.
+    if (car.draft > 0.25 * (race.headToHead ? 1 : DRAFT.FIELD.MAX) && !car.finished && !car.out) {
+      this.text(ctx, 'SLIPSTREAM', 122, 15, 8, car.draft > 0.7 * (race.headToHead ? 1 : DRAFT.FIELD.MAX) ? '#60e8ff' : '#4090a8', 'left');
     }
 
     // Start lights.

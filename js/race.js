@@ -91,7 +91,7 @@ function fieldRoster(seed, humans, season) {
 // takes a few seconds.
 function measurePace(skill = 0.85) {
   const table = {};
-  for (const season of SEASONS) {
+  for (const season of ALL_TRACKS) {
     table[season.id] = {};
     for (const def of CARS) {
       const race = new Race({ season, humans: [{ id: 'pace', def, name: 'PACE' }], roster: [] });
@@ -143,7 +143,7 @@ class Race {
 
     // Grid: computer cars in skill order from pole, humans at the back.
     const ai = opts.roster
-      .map(r => ({ ...r, skill: Math.min(1, r.base + this.stage * 0.012) }))
+      .map(r => ({ ...r, skill: Math.min(1, r.base + Math.min(this.stage, SEASONS.length - 1) * 0.012) }))
       .sort((a, b) => b.skill - a.skill);
     const humans = opts.humans || [];
     // Two players with no computer cars start from the front row.
@@ -224,11 +224,12 @@ class Race {
     }
 
     this.time += dt;
-    if (this.headToHead) this.slipstream(dt);
+    if (this.humans.length) this.slipstream(dt);
     for (const car of this.cars) {
       if (car.human >= 0 && !car.finished) {
         const ctl = car.out ? { steer: 0, throttle: 0, brake: 0.25, gearUp: false, gearDown: false } : controls[car.human];
         Physics.stepCar(car, ctl, dt, this.track, this.surf);
+        this.railCollision(car, dt);
         this.sceneryCollision(car);
       } else {
         Physics.stepCar(car, this.aiControl(car), dt, this.track, this.surf);
@@ -325,7 +326,7 @@ class Race {
     const look = 12 + Math.floor(car.speed / KMH / 5);
     let maxC = 0;
     for (let k = 0; k < look; k++) maxC = Math.max(maxC, Math.abs(segs[(base + k) % n].curve));
-    let target = Math.min(car.ph.top * (cruising ? 0.55 : car.skill), Physics.cornerSpeed(car.ph, this.surf, maxC / CURVE_MAX, 0.8 * car.skill));
+    let target = Math.min(Physics.topNow(car) * (cruising ? 0.55 : car.skill), Physics.cornerSpeed(car.ph, this.surf, maxC / CURVE_MAX, 0.8 * car.skill));
     if (!cruising) target *= this.sightAt(this.progress(car) / L); // mist, night: they can't see as far either
 
     // Traffic: change lanes around slower cars, or tuck in behind them.
@@ -374,22 +375,25 @@ class Race {
   }
 
   // ---- slipstream (since 2.10.0) -------------------------------------------
+  // Since 2.11.0 the players get one behind the computer drivers too
+  // (DRAFT.FIELD), who get none themselves.
   // Two players head to head in the same car had nothing to catch up with:
   // whoever led after the first seconds stayed there. Now the one behind is
   // towed along (DRAFT in physics.js), more the closer and the straighter
   // behind. It builds up quickly and fades slowly, so pulling out to pass
-  // keeps enough of it. The full grid and the races with high scores have none.
+  // keeps enough of it.
   slipstream(dt) {
+    const { NEAR, FAR, MAX } = this.headToHead ? { ...DRAFT, MAX: 1 } : DRAFT.FIELD;
     for (const car of this.humans) {
       let tow = 0;
-      for (const o of this.humans) {
+      for (const o of this.cars) {
         if (o === car || car.finished || car.out) continue;
         // On the road, not by laps: a lapped car gives a tow too.
         const gap = U.mod(o.z - car.z, this.track.length);
-        if (gap <= 0 || gap >= DRAFT.FAR || Math.min(o.speed, car.speed) < DRAFT.MIN_SPEED) continue;
-        const near = U.clamp((DRAFT.FAR - gap) / (DRAFT.FAR - DRAFT.NEAR), 0, 1);
+        if (gap <= 0 || gap >= FAR || Math.min(o.speed, car.speed) < DRAFT.MIN_SPEED) continue;
+        const near = U.clamp((FAR - gap) / (FAR - NEAR), 0, 1);
         const behind = U.clamp((DRAFT.OUT - Math.abs(o.x - car.x)) / (DRAFT.OUT - DRAFT.IN), 0, 1);
-        tow = Math.max(tow, near * behind);
+        tow = Math.max(tow, near * behind * MAX);
       }
       const step = dt / (tow > car.draft ? DRAFT.UP : DRAFT.DOWN);
       car.draft += U.clamp(tow - car.draft, -step, step);
@@ -397,6 +401,21 @@ class Race {
   }
 
   // ---- collisions ---------------------------------------------------------
+  // A barrier (since 2.11.0) holds the car on the verge: no crash, but
+  // scraping along it costs speed on top of the grass. A car that got round
+  // the end of one is pushed back inside.
+  railCollision(car, dt) {
+    const seg = this.track.segAt(car.z), side = car.x < 0 ? -1 : 1;
+    const over = Math.abs(car.x) - (RAIL.X - car.def.worldW / ROAD_W / 2);
+    const touching = over > 0 && !!(side < 0 ? seg.railL : seg.railR);
+    if (touching) {
+      car.x -= side * Math.min(over, RAIL.PUSH * dt);
+      car.speed -= car.speed * RAIL.SCRAPE * dt;
+      if (!car.scraping && car.speed > 60 * KMH) Sfx.bump();
+    }
+    car.scraping = touching;
+  }
+
   sceneryCollision(car) {
     if (Math.abs(car.x) < 1 || car.crash > 0) return;
     const seg = this.track.segAt(car.z);

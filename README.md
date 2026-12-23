@@ -7,7 +7,7 @@ split screen.
 
 Plain HTML5 canvas and JavaScript — no build step, no dependencies, no image or sound
 files (just one bundled font). All art is drawn in code and all sound is synthesised with Web Audio, including a chiptune
-soundtrack with its own tune for each season.
+soundtrack with its own tune for each track.
 
 ## Play
 
@@ -44,12 +44,12 @@ It never touches the records in `api/data/`, which only the server has.
 Each race sends the players' best lap and race time to `api/records.php`, and the end of a
 championship sends the points total. The server keeps every player's personal best and the
 game shows the top 10 of each table under **RECORDS** on the title screen: fastest laps and
-race times per season, and championship totals. Records follow the player profile (a UUID
+race times per track, and championship totals. Records follow the player profile (a UUID
 saved in the browser), so a renamed player keeps them. The tables never show the UUIDs.
 
 Player 1 is also the player of the site's Profile page (https://iso3200.net/players/,
 shared with Super On-and-Off Road): one name across the games, best times and places per
-season and the championship there, devices linked into one profile, and the Telegram bot
+track and the championship there, devices linked into one profile, and the Telegram bot
 and AI apps (MCP) can read them. The first time a browser runs 2.3.0, player 1's records
 move onto the site's player (or a new one) and the old UUID retires. Player 2 stays the
 game's own. Since 2.4.0 the server also logs the races (finished, or left after GO: the time
@@ -125,25 +125,41 @@ time to the clock; run out and you're out of the race, but you can retry it (as 
 you like) or give up. Finish in the top 10 to score
 points (15-12-10-8-6-5-4-3-2-1) and go through to the next stage.
 
+## The Ring
+
+A track of its own (since 2.11.0), for a single race or two players, not in the
+championship: a 3.7 km forest circuit on a sunny day, after the Nürburgring's old
+Südschleife. A hairpin behind the start, a long back straight, downhill sweepers and a
+twisty climb home, between steel barriers. A barrier won't wreck the car as a tree does,
+but it costs you speed. It suits the 968, the 348, the Esprit and the A610; an Evo driven
+hard keeps up with them. It has its own high scores.
+
+## The slipstream
+
+Close behind another car and in line with it (up to about 0.8 s), you accelerate harder and
+go up to 3% faster: SLIPSTREAM shows at the top. It lasts a moment after you pull out to
+pass. It's there for the fun of it, so the computer drivers don't get one. Two players HEAD
+TO HEAD have a stronger one, below.
+
 ## A single race
 
 On the title screen, left and right turn 1 PLAYER from SEASON (the championship) to RACE. A
-single race is one race on the season of your choice (left and right on the stage card),
-on that season's championship track, from the back of 20 cars, for the same records. The
+single race is one race on the track of your choice (left and right on the stage card),
+a season's championship track or The Ring, from the back of 20 cars, for the same records. The
 computer drivers' cars are matched to yours on that track: about a third of the field
 drives your own model, and the rest cars of a similar pace there, so whatever you pick,
 there's close company (a Viper meets fast cars, an Evo more Evos, a small car the small
-cars). There are no points. Race it again, or choose another season, as often as you
+cars). There are no points. Race it again, or choose another track, as often as you
 like. Any car you have can race it, the Scoupe and the 106 too.
 
 ## Two players
 
-Two players race on a split screen, one race on the season of your choice (left and right
+Two players race on a split screen, one race on the track of your choice (left and right
 on the stage card). Left and right on the title's 2 PLAYERS choose how: HEAD TO HEAD, just
 the two of you, or RACE, with a full grid of computer cars matched to both of yours (two
-small cars get Scoupes and 106s, now and then an Evo). HEAD TO HEAD has a slipstream: stay
+small cars get Scoupes and 106s, now and then an Evo). HEAD TO HEAD has a stronger slipstream: stay
 close behind the other car and you gain on it, then pull out to pass. There are no records. Then a
-rematch, or another season; whoever of you two is ahead wins, and the wins are counted as
+rematch, or another track; whoever of you two is ahead wins, and the wins are counted as
 you go.
 
 ## Controls

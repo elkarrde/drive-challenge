@@ -183,11 +183,11 @@ if ($latest) {
     /* Noto Emoji, SIL Open Font License 1.1 (fonts/OFL-noto-emoji.txt): only the two symbols
        $how uses; a new one needs the font fetched again (Google Fonts, &text=). */
     @font-face { font-family: "Noto Emoji"; src: url("../fonts/noto-emoji-admin.woff2") format("woff2"); font-weight: 500; font-display: swap; }
-    /* The title screen's night: navy, yellow and cyan; a colour per season. */
+    /* The title screen's night: navy, yellow and cyan; a colour per track. */
     :root {
       --bg: #eceff6; --paper: #fbfcff; --ink: #12162a; --muted: #5a6380; --line: #d3d8e6; --soft: #e4e8f2;
       --accent: #ffd21f; --accent-ink: #12162a; --link: #0a7ea6; --good: #1f8a4c; --bad: #c62a2a;
-      --autumn: #c2651f; --winter: #2b86c4; --spring: #2f9a5a; --summer: #d23f7a; --champ: #b88a00; --players: #0a8fb8;
+      --autumn: #c2651f; --winter: #2b86c4; --spring: #2f9a5a; --summer: #d23f7a; --ring: #6a7a1c; --champ: #b88a00; --players: #0a8fb8;
       --lotus: #c8102e; --evo: #f0f0ea; --viper: #14704a; --alpine: #1d4fa8; --zx: #b4b9c2; --porsche: #f0c419;
       --ferrari: #d0181c; --scoupe: #2450a8; --p106: #e8e8e2;
       --pixel: "Press Start 2P", "Courier New", monospace;
@@ -197,7 +197,7 @@ if ($latest) {
       :root {
         --bg: #0b0e1a; --paper: #131829; --ink: #e9ecf5; --muted: #8f9ab0; --line: #262e48; --soft: #1b2238;
         --accent: #ffe040; --accent-ink: #0b0e1a; --link: #40e0ff; --good: #60e07a; --bad: #ff6a5a;
-        --autumn: #f0944a; --winter: #6cc6ff; --spring: #6ad08a; --summer: #ff6fa8; --champ: #ffe040; --players: #40e0ff;
+        --autumn: #f0944a; --winter: #6cc6ff; --spring: #6ad08a; --summer: #ff6fa8; --ring: #c4d650; --champ: #ffe040; --players: #40e0ff;
         color-scheme: dark;
       }
     }

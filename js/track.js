@@ -9,6 +9,24 @@ const START_SEG = 80;   // index of the start/finish line
 const GRID_FRONT = 76;  // segment of the front row of the grid
 const GRID_GAP = 7;     // segments between grid rows
 
+// Steel barriers along the road (seg.railL, seg.railR; since 2.11.0): how far
+// out they stand (road half-widths), their height (world units), the speed
+// scraping along one costs (fraction per second), and how fast one pushes a
+// car back that got round its end (half-widths per second).
+const RAIL = { X: 1.55, H: 430, SCRAPE: 0.9, PUSH: 4 };
+
+// Letters for the words chalked on the road, five rows from the top, each row
+// two segments long.
+const CHALK_FONT = {
+  A: ['.#.', '#.#', '###', '#.#', '#.#'], B: ['##.', '#.#', '##.', '#.#', '##.'], E: ['###', '#..', '##.', '#..', '###'],
+  G: ['###', '#..', '#.#', '#.#', '###'], I: ['#', '#', '#', '#', '#'], L: ['#..', '#..', '#..', '#..', '###'],
+  N: ['#..#', '##.#', '#.##', '#..#', '#..#'], O: ['###', '#.#', '#.#', '#.#', '###'], P: ['###', '#.#', '###', '#..', '#..'],
+  R: ['##.', '#.#', '##.', '#.#', '#.#'], S: ['###', '#..', '###', '..#', '###'], T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  U: ['#.#', '#.#', '#.#', '#.#', '###'], V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
+  0: ['###', '#.#', '#.#', '#.#', '###'], 1: ['.#', '##', '.#', '.#', '.#'], 2: ['###', '..#', '###', '#..', '###'],
+  3: ['###', '..#', '.##', '..#', '###'], 6: ['###', '#..', '###', '#.#', '###'], ' ': ['.', '.', '.', '.', '.'],
+};
+
 class Track {
   constructor(season) {
     this.season = season;
@@ -18,7 +36,8 @@ class Track {
     this.length = this.segments.length * SEG_LEN;
     this.startZ = START_SEG * SEG_LEN;
     this.checkpointSeg = (START_SEG + Math.floor(this.segments.length / 2)) % this.segments.length;
-    this.decorate();
+    if (season.layout) this.decorateCircuit();
+    else this.decorate();
     if (season.mist) this.mistBanks();
   }
 
@@ -93,8 +112,16 @@ class Track {
 
     this.addRoad(0, START_SEG + 40, 0, 0, 0); // flat start straight with the grid
 
+    if (S.layout) {
+      for (const [enter, hold, leave, curve, height, zone] of S.layout) {
+        const from = this.segments.length;
+        this.addRoad(enter, hold, leave, curve, height);
+        for (let i = from; i < this.segments.length; i++) this.segments[i].zone = zone;
+      }
+    }
+
     let last = 'straight';
-    while (this.segments.length < target - 220) {
+    while (!S.layout && this.segments.length < target - 220) {
       const piece = r.weighted([
         ['straight', S.straights * (last === 'straight' ? 0.4 : 1)],
         ['curve', S.curvy],
@@ -139,11 +166,12 @@ class Track {
     seg.sprites.push({ key, offset, def });
   }
 
-  // Place a roadside sprite so its near edge clears the verge.
+  // Place a roadside sprite so its near edge clears the verge, or the barrier.
   roadside(segIndex, key, side, extra) {
-    const def = SPRITE_DEFS[key];
+    const def = SPRITE_DEFS[key], seg = this.segments[U.mod(segIndex, this.segments.length)];
     const half = def.w / ROAD_W / 2;
-    this.addSprite(segIndex, key, side * (1.2 + half + extra));
+    const edge = (side < 0 ? seg.railL : seg.railR) ? RAIL.X + 0.1 : 1.2;
+    this.addSprite(segIndex, key, side * (edge + half + extra));
   }
 
   // Fog banks: seg.mist runs 0 (clear) to 1 (thick), from whole-lap sines so
@@ -218,6 +246,100 @@ class Track {
           }
         }
       }
+    }
+  }
+
+  // ---- a circuit (EXTRA_TRACKS with a layout) -------------------------------
+  // Barriers, woods with tall spruces behind the lighter trees, meadows, sandy
+  // banks behind the barrier on the outside of the big bends, and chalked words.
+  decorateCircuit() {
+    const S = this.season, r = U.rng(S.seed * 7 + 3);
+    const segs = this.segments, n = segs.length;
+    const from = (i, at) => { const d = Math.abs(i - at); return Math.min(d, n - d); };
+    const nearBanner = i => Math.min(from(i, START_SEG), from(i, this.checkpointSeg)) < 4;
+
+    // Barriers: both sides in the woods and at the start, in the open only
+    // where a bend throws you out.
+    for (const seg of segs) {
+      const all = seg.zone !== 'meadow' || from(seg.index, START_SEG) < 40;
+      seg.railL = all || seg.curve > 1;
+      seg.railR = all || seg.curve < -1;
+    }
+
+    // Sandy banks, as wide as the bend is sharp (road half-widths past the barrier).
+    for (const seg of segs) {
+      const w = seg.zone === 'sand' ? (Math.abs(seg.curve) / CURVE_MAX) * (1.6 + 0.5 * Math.sin(seg.index * 0.35)) : 0;
+      if (w > 0.1) seg.sand = { side: seg.curve > 0 ? -1 : 1, w };
+    }
+
+    this.addSprite(START_SEG, 'banner_start', 0);
+    this.addSprite(this.checkpointSeg, 'banner_checkpoint', 0);
+
+    // Spectators at the start, and behind the barrier at the sandy bends.
+    for (let i = START_SEG - 32; i <= START_SEG + 32; i += 4) {
+      if (Math.abs(i - START_SEG) < 3) continue;
+      this.roadside(i, 'crowd', -1, 0.1 + r() * 0.3);
+      this.roadside(i + 2, 'crowd', 1, 0.1 + r() * 0.3);
+    }
+    for (let i = 0; i < n; i += 5) {
+      const s = segs[i].sand;
+      if (s && s.w > 1 && !nearBanner(i) && r.chance(0.6)) this.roadside(i, 'crowd', s.side, 0.1 + r() * 0.4);
+    }
+
+    for (let i = 0; i < n; i++) {
+      const seg = segs[i], c = seg.curve;
+      if (nearBanner(i)) continue;
+      // Marker posts where there is no barrier; chevrons behind it.
+      if (i % 10 === 0) {
+        if (!seg.railL) this.addSprite(i, 'post', -1.2);
+        if (!seg.railR) this.addSprite(i, 'post', 1.2);
+      }
+      if (Math.abs(c) >= 3 && i % 8 === 0) this.roadside(i, c > 0 ? 'chevron_r' : 'chevron_l', c > 0 ? -1 : 1, 0.02);
+      if (from(i, START_SEG) < 36) continue;
+      for (const side of [-1, 1]) {
+        const sand = seg.sand && seg.sand.side === side ? seg.sand.w : 0;
+        if (seg.zone === 'meadow') {
+          if (r.chance(0.05)) this.roadside(i, r.weighted(S.scenery), side, 0.6 + r() * 2.5);
+          if (i % 7 === 0) this.roadside(i, 'spruce', side, 5 + r() * 2.5);
+        } else {
+          // The lighter trees in front, a wall of spruces behind them.
+          if ((i + (side > 0 ? 2 : 0)) % 4 === 0 && r.chance(0.8)) this.roadside(i, r.weighted(S.scenery), side, sand + r() * 0.7);
+          if ((i + (side > 0 ? 1 : 0)) % 5 === 0) this.roadside(i, 'spruce', side, sand + 1.1 + r() * 1.4);
+        }
+        if (i % 90 === 45 && c === 0) this.roadside(i, r.pick(['billboard_a', 'billboard_b', 'billboard_c']), side, 0.05);
+      }
+    }
+
+    // Words on the road, at the slower places and along the back straight.
+    const words = S.chalk || [];
+    let next = START_SEG + 60, k = 0;
+    while (words.length && next < n - 30) {
+      if (!nearBanner(next + 5)) this.chalkWord(next, words[k++ % words.length], r);
+      next += r.int(70, 150);
+    }
+  }
+
+  // seg.chalk: [[from, to, colour]] across the road (half-widths), read by the
+  // driver coming up to it, so the top row is the furthest away.
+  chalkWord(at, word, r) {
+    const px = r.range(0.035, 0.055), color = r.weighted([['#e6e8ec', 5], ['#e8d060', 1], ['#e89ab0', 1]]);
+    const width = [...word].reduce((w, ch) => w + (CHALK_FONT[ch][0].length + 1) * px, -px);
+    let x = r.range(-0.85, 0.85 - width);
+    for (const ch of word) {
+      const glyph = CHALK_FONT[ch];
+      glyph.forEach((row, i) => {
+        for (let a = 0; a < row.length; a++) {
+          if (row[a] !== '#') continue;
+          let b = a;
+          while (row[b + 1] === '#') b++;
+          for (let s = 0; s < 2; s++) {
+            const seg = this.segments[(at + (glyph.length - 1 - i) * 2 + s) % this.segments.length];
+            (seg.chalk = seg.chalk || []).push([x + a * px, x + (b + 1) * px, color]);
+          }
+          a = b;
+        }
+      });
+      x += (glyph[0].length + 1) * px;
     }
   }
 }

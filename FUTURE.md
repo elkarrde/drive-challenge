@@ -15,13 +15,11 @@ in. After 2.7.0 the user finished 7th in the 106 and 8th in the Scoupe in single
 The next big thing after the small cars. The championship stays as it is.
 
 **Sooner:** a few tracks for single races and two players only, outside the championship.
-They would work the way the small cars do: a `champ: false` entry next to `SEASONS`, which
-the stage card's season picker also offers. Ideas:
+They are entries in `EXTRA_TRACKS`, next to `SEASONS`, which the stage card's track picker
+also offers. Ideas:
 
-1. **The Ring.** Inspired by the Nürburgring Nordschleife: forest scenery, a long lap, and a
-   balance of bends and straights, with crests. It should suit the middle of the field:
-   the A610, 968, 300ZX and Lotus at the front, the Viper losing time in the bends and the
-   Evo on the straights.
+1. **The Ring.** Done in 2.11.0 (`EXTRA_TRACKS` in `js/data.js`), after the Südschleife
+   rather than the longer Nordschleife.
 2. **A rally loop.** WRC-style, but closed, tight and twisty, with no straight long enough
    for top speed to count. Perhaps a loose surface (gravel, a new `SURFACES` entry with its
    own grip and pace). Cornering wins here: the Evo, and the 106 and the Scoupe could really

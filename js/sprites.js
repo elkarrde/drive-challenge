@@ -37,6 +37,9 @@ const SPRITE_DEFS = {
   crowd:        { w: 1700, h: 760,  px: [40, 18], solid: true, hit: 1.0 },
   banner_start:      { w: ROAD_W * 2.7, h: 2100, px: [124, 60], solid: false, overhead: true },
   banner_checkpoint: { w: ROAD_W * 2.7, h: 2100, px: [124, 60], solid: false, overhead: true },
+  // New ones go last: each sprite's speckles come from its place in the list.
+  spruce:       { w: 1700, h: 4300, px: [34, 82], solid: true, hit: 0.25 },
+  tree_light:   { w: 2000, h: 2400, px: [38, 46], solid: true, hit: 0.3 },
 };
 
 const PIXEL_FONT = '"Press Start 2P", "Courier New", monospace';
@@ -107,6 +110,19 @@ function paintLeafTree(ctx, w, h, r, trunk, leaves) {
   for (const [bx, by, br] of blobs) Px.disc(ctx, bx * w - 2, by * h - 2, Math.round(br * w * 0.75), mid);
   for (const [bx, by, br] of blobs.slice(3)) Px.disc(ctx, bx * w - 3, by * h - 3, Math.round(br * w * 0.45), light);
   Px.speckle(ctx, r, w * 0.15, h * 0.05, w * 0.7, h * 0.5, 50, [dark, light]);
+}
+
+// A tall dark spruce: many ragged tiers.
+function paintSpruce(ctx, w, h, r) {
+  Px.rect(ctx, w / 2 - 2, h * 0.9, 4, h * 0.1, '#3a281c');
+  const tiers = 8;
+  for (let i = 0; i < tiers; i++) {
+    const top = Math.round(h * (0.01 + i * 0.105)), bottom = Math.round(h * (0.17 + i * 0.112));
+    const half = (w / 2 - 1) * (0.28 + i * 0.1);
+    Px.tri(ctx, w / 2, top, bottom, half, i % 2 ? '#15301f' : '#1a3824');
+    Px.tri(ctx, w / 2 - 2, top + 3, bottom - 2, half * 0.55, '#23482d');
+  }
+  Px.speckle(ctx, r, w * 0.25, h * 0.2, w * 0.5, h * 0.7, 40, ['#0f2417', '#2f5a38']);
 }
 
 function paintPine(ctx, w, h, snow) {
@@ -257,6 +273,8 @@ const SceneryPainters = {
   },
   banner_start: (c, w, h) => paintBanner(c, w, h, 'FINISH', '#ffffff', '#101010', true),
   banner_checkpoint: (c, w, h) => paintBanner(c, w, h, 'CHECKPOINT', '#f2c418', '#101010', false),
+  spruce: (c, w, h, r) => paintSpruce(c, w, h, r),
+  tree_light: (c, w, h, r) => paintLeafTree(c, w, h, r, '#5a4630', ['#55801f', '#86ac34', '#bcd460']),
 };
 
 function paintChevron(c, w, h, dir) {
@@ -702,19 +720,29 @@ const Backgrounds = {
     const [near, nctx] = U.canvas(W, nearH);
     const nh = this.ridge(r, W, [[3, 6], [4, 4], [7, 3], [13, 1.2]]);
     for (let x = 0; x < W; x++) {
-      const bump = season.id === 'summer' ? 0 : ((x * 13) % 7 < 3 ? 2 : 0) + ((x * 5) % 11 < 2 ? 2 : 0);
+      // Spruces (8 pixels each, so they tile), a rough tree line, or bare hills.
+      const tree = x >> 3, spruce = season.forest ? 4 + (tree * 7) % 5 + (4 - Math.abs((x & 7) - 3.5)) * 1.6 : 0;
+      const bump = season.forest ? spruce : season.id === 'summer' ? 0 : ((x * 13) % 7 < 3 ? 2 : 0) + ((x * 5) % 11 < 2 ? 2 : 0);
       const top = Math.round(nearH * 0.55 - nh(x) - bump);
       nctx.fillStyle = C.near;
       nctx.fillRect(x, top, 1, nearH - top);
       nctx.fillStyle = C.nearTop;
       nctx.fillRect(x, top, 1, 2);
+      if (C.leaf) {
+        // Lighter trees in front of the forest.
+        const y = Math.round(nearH * 0.55 - nh(x) * 0.6 + 9 - 3 * Math.abs(Math.sin((x * Math.PI) / 12)) - (((x / 12 | 0) * 5) % 4));
+        nctx.fillStyle = C.leaf[0];
+        nctx.fillRect(x, y, 1, nearH - y);
+        nctx.fillStyle = C.leaf[1];
+        nctx.fillRect(x, y, 1, 2);
+      }
     }
 
     // Clouds.
     const cloudH = 70;
     const [clouds, cctx] = U.canvas(W, cloudH);
     const overcast = season.weather === 'rain' || season.weather === 'snow';
-    const count = overcast ? 26 : season.id === 'summer' ? 6 : 12;
+    const count = overcast ? 26 : season.sunny ? 6 : 12;
     for (let i = 0; i < count; i++) {
       const cx = r() * W, cy = 8 + r() * (cloudH - 26), size = 6 + r() * (overcast ? 14 : 9);
       const base = night ? '#1b2238' : overcast ? (season.id === 'winter' ? '#c8d2dc' : '#7e8892') : '#ffffff';

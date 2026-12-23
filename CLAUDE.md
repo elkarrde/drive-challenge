@@ -35,7 +35,7 @@ Classic `<script>` files (not ES modules, so `file://` works) that share top-lev
 | File | Role |
 |:--|:--|
 | `js/util.js` | `U`: math, seeded RNG (mulberry32), colour helpers, formatting |
-| `js/data.js` | Constants, `SURFACES`, `CARS` (ratings, paint, gearing, engine voice), `SEASONS`, AI names |
+| `js/data.js` | Constants, `SURFACES`, `CARS` (ratings, paint, gearing, engine voice), `SEASONS`, `EXTRA_TRACKS`, AI names |
 | `js/profiles.js` | `Profiles`: one player profile per slot (UUID + name) in `localStorage`; name rules. Player 1 is the site's player (`iso3200.player`, shared with the Profile page and Super On-and-Off Road); a pre-2.3.0 player 1 is moved onto it once (`adopt`) |
 | `js/physics.js` | `Physics.derive` maps the 1–5 ratings to numbers; `stepCar` is shared by humans and AI |
 | `js/sprites.js` | Procedural pixel art: scenery, three car rear views (steer poses, brake lights), parallax backgrounds |
@@ -95,21 +95,32 @@ draws in view-local coordinates — the caller translates and clips (see `RaceSc
   console after a physics change, a new car or a new track.
 - One player has modes (`SOLO_MODES`, `Game.soloMode`; left/right on 1 PLAYER): SEASON, the
   championship, and RACE (since 2.6.0), a single race (`SingleRace` in `js/screens.js`): one
-  season of their choice against the championship stage's field, the same records, no
+  track of their choice against the championship stage's field, the same records, no
   points. `pick` on a single race or a duel lets the stage card choose the season
   (`Game.pickStage`). Time Attack is to be a third mode. The POST carries the mode
   (`Race.mode`; `MODES` in `api/lib.php`: `season`, `race`), and the server keeps it in a
   `mode` column of `records`, `times`, `races` and `unfinished`. It is never shown apart in
   the high scores (the player-facing name of the records); the admin tags single races.
-- Two players (since 2.5.0) race one season of their choice (`Duel` in `js/screens.js`,
+- Two players (since 2.5.0) race one track of their choice (`Duel` in `js/screens.js`,
   `Race` with `duel`), with modes since 2.8.0 (`DUO_MODES`, `Game.duoMode`; left/right on
   2 PLAYERS): HEAD TO HEAD, just the two of them, or RACE, a full grid matched to both cars
   (`Duel.field`, `fieldRoster`, as a single race's). No records, and the race log keeps only
   laps and driving time (`duels` table, `place` 1 or 2 between the two of them, full grid or
-  not; `driving()`, `activity()` and the Wrapped count them). HEAD TO HEAD alone has a
-  slipstream (since 2.10.0; `Race.headToHead`, `Race.slipstream`, `DRAFT` in `js/physics.js`):
-  `car.draft` is 0 in every other race, so the records don't feel it; keep it that way, or
-  bump `RECORDS_VERSION`.
+  not; `driving()`, `activity()` and the Wrapped count them).
+- The slipstream (`Race.slipstream`, `DRAFT` in `js/physics.js`; `car.draft`): full strength HEAD
+  TO HEAD (since 2.10.0; `Race.headToHead`), and since 2.11.0 a gentle one (`DRAFT.FIELD`) for
+  the players, never the computer drivers, in every other race: fun over realism, the user's
+  choice. It made races 1–4 s quicker; the user chose to keep the records (no
+  `RECORDS_VERSION` bump). Making it stronger needs that question again.
+- Tracks outside the championship (since 2.11.0) are in `EXTRA_TRACKS` (`js/data.js`; The Ring,
+  `ring`): single races and two players only. `SEASONS` stays the championship's four stages;
+  use `ALL_TRACKS` for what covers every track (the stage card's picker, high scores, `PACE`,
+  the title demo). In code a track is still a `season`. A `layout` lays the course by hand,
+  and `Track.decorateCircuit` dresses it: barriers (`RAIL`, `seg.railL`/`railR`,
+  `Race.railCollision`), sandy banks, chalked words. New sprites go at the end of
+  `SPRITE_DEFS`. On the server `CHAMP_SEASONS` are the four stages and `SEASONS` every track;
+  a new one also needs its name, about, `SEASON_LAP_M`, `MIN_LAP`, `MIN_RACE`, a colour in
+  `wrapped.php` and `admin.php`, a song in `js/music.js`, and the MCP text in `../players`.
 - Tracks are deterministic per season (`season.seed`); AI behaviour uses `Math.random`.
 - Visibility is per season, not random, so records stay comparable: `mist` (fog banks from
   `seg.mist`, built in `Track.mistBanks`), `night` (headlights; `NIGHT` in `render.js`), `dawn`
