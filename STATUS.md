@@ -8,7 +8,7 @@
 | Version | v2.11.0 |
 | Build | n/a |
 | Tests | none |
-| Deployed | https://iso3200.net/drive-challenge/ (`./deploy.sh`, v2.10.0 on 2026-12-22; records API since 2026-10-19) |
+| Deployed | https://iso3200.net/drive-challenge/ (`./deploy.sh`, v2.11.0 on 2026-12-23; records API since 2026-10-19) |
 | Blocker | none |
 
 ## Notes
@@ -155,8 +155,9 @@ with 6.6 s or more to spare. With a full matched grid (4 races a car) they finis
 and 2nd–9th at 100% (the Viper 8th–12th). The four seasons' courses and races come out identical
 to 2.10.0. The API, admin and Wrapped were tested on a copy in PHP 8.3 Docker, the screens in
 headless Chrome. It takes about 40% longer to draw than Spring in software rendering: try it on
-the phone. The Profile page's MCP text for it (`../players`) ships with it. Also a gentle
+the phone. The Profile page's MCP text for it (`../players`, branch `drive-challenge-ring`) isn't deployed yet: it waits for that repo's TelegramKit change. Also a gentle
 slipstream for the players behind any car (`DRAFT.FIELD`; HEAD TO HEAD drives exactly as in
 2.10.0). On autopilot in the Lotus (one race a track) it gains 1–4 places at 85% and 1.3–4.1 s a
 race; twice as strong mostly won outright, so the gentle one it is. The user drove a Scoupe
-race on The Ring with it (2026-12-23): good. The high scores are kept, by the user's choice.
+race on The Ring with it (2026-12-23): good. The high scores are kept, by the user's choice. Live database backed up first
+(`api/data/backups/records-2026-12-23-pre-v2.11.0.sqlite` and Filen).
